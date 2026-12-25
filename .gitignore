@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+
+# Claves y datos locales de Vercel
+.env*
+.vercel/
+
+# Notas y herramientas de esta máquina
+docs/
+.claude/
+graphify-out/
