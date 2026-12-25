@@ -1,0 +1,9 @@
+node_modules
+dist
+docs
+.claude
+lab.html
+src/lab.ts
+.env*
+graphify-out
+.github/
