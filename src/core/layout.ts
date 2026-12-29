@@ -19,7 +19,7 @@ function natural(el: HTMLElement, w: number): number {
 }
 
 /**
- * Reparte las ventanas como bspwm: divide el espacio en dos y deja 12 px entre ellas.
+ * Reparte las ventanas como Hyprland: divide el espacio en dos y deja 12 px entre ellas.
  * Las coordenadas son px desde la esquina superior izquierda de la pantalla.
  */
 export function tile(ws: Workspace, index: number, vw: number, vh: number): void {

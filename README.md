@@ -1,6 +1,6 @@
 # R0otDrigo's portfolio
 
-My personal site: a 3D Linux desktop where each project gets its own workspace, with an interactive scene, its own colors and its own music. The windows tile like bspwm, the window manager I use on Kali.
+My personal site: a 3D Linux desktop where each project gets its own workspace, with an interactive scene, its own colors and its own music. It looks like Ghostshell, the shell I wrote for my Arch Linux and Hyprland setup: a black bar with an island in the middle that opens when something changes.
 
 [Open it in English](https://rodrigo-estefanero.vercel.app/en/) or [in Spanish](https://rodrigo-estefanero.vercel.app).
 
@@ -18,13 +18,13 @@ There are ten workspaces: home, profile, contact and seven projects.
 | DJ AUTO and [mcp-dj](https://github.com/R0otDrigo/mcp-dj) | Automatic mixing, plus an MCP server for DJ software | Scrub through a mix and solo each part |
 | Mi Plaza Docente | Mock exams for Peruvian teachers | Skip a week and see what you'd forget |
 | [ReVerde](https://github.com/R0otDrigo/ReVerde-ESP32) | Concept for a soil probe, made with a team | Measure a plot of land or take the probe apart |
-| [rodfiles](https://github.com/R0otDrigo/rodfiles) | My Kali Linux dotfiles | Open windows and pull the desktop apart into layers |
+| [Ghostshell](https://github.com/R0otDrigo/rodfiles-hyprland) | My Arch Linux desktop: Hyprland and a shell written in QML | Change the wallpaper, which recolors the whole site, or pull the desktop apart into layers |
 
 The AulaVision and ReVerde scenes reuse code from their public repos. The code of Solcito, K-chimbos, DJ AUTO and Mi Plaza Docente is private for now, so their scenes are models I made for this site with sample data.
 
 ![AulaVision workspace: a miniature classroom with the areas the teacher can't see in red](.github/media/aulavision.jpg)
 
-![rodfiles workspace: the Kali desktop pulled apart into wallpaper, windows and bars](.github/media/rodfiles.jpg)
+![Ghostshell workspace: the desktop pulled apart into wallpaper, windows and bar](.github/media/ghostshell.jpg)
 
 There is also a flag hidden on the site. The terminal on the home workspace checks it, and typing `hint` gets you started.
 
@@ -57,7 +57,7 @@ It uses TypeScript, Three.js, GSAP, Lenis and Vite, with no UI framework.
 - The windows are HTML placed over the WebGL canvas with CSS 3D transforms, so you can select text and tab through links.
 - Vite writes all the content into the HTML at build time. Without JavaScript or WebGL, the site still works as a regular page.
 - Each project scene is a separate file that loads when you get close to its workspace, then renders into a texture inside its window.
-- The browser synthesizes the music and the sound effects with Web Audio. There are no audio files.
+- The browser synthesizes the music and the sound effects with Web Audio. There are no audio files. Most of it is electro house at 126 BPM, and moving to another workspace changes the track without losing the beat.
 - If your system asks for reduced motion, the camera jumps straight to each workspace and the icons stay still.
 
 ## Security

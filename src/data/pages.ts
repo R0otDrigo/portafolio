@@ -26,6 +26,7 @@ function translate(p: Project): Project {
 
 export function pages(lang: Lang) {
   if (lang === 'es') return { home, projects, profile: { ...profile, stack: profile.stack.map((g) => ({ ...g, items: g.items.map((name) => ({ name, icon: name })) })) } }
+  const also = same(profileEn.also, profile.also.length, 'profile.also')
   const groups = same(profileEn.groups, profile.stack.length, 'profile.groups'), security = same(profileEn.security, profile.security.length, 'profile.security')
   return {
     home: homeEn,
@@ -33,6 +34,7 @@ export function pages(lang: Lang) {
     profile: {
       lead: profileEn.lead, body: profileEn.body,
       stack: profile.stack.map((g, i) => ({ group: groups[i]!, items: g.items.map((icon) => ({ name: profileEn.items[icon] ?? icon, icon })) })),
+      also: profile.also.map((c, i) => ({ ...c, text: also[i]! })),
       security: profile.security.map((c, i) => ({ ...c, ...security[i]! })),
     },
   }

@@ -39,7 +39,7 @@ export class Desktop {
   private slow = 0
   private pixelRatio: number
   private idle = 0
-  private muncher = document.querySelector<HTMLElement>('.muncher')!
+  private pill = document.querySelector<HTMLElement>('.pill')!
   private links = [...document.querySelectorAll<HTMLAnchorElement>('[data-go]')]
 
   constructor(private renderer: WebGLRenderer, private env: SceneEnv, private sound: Sound) {
@@ -62,6 +62,7 @@ export class Desktop {
       const outputs = new Map([...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [el.dataset.readout!, el]))
       const host = new SceneHost(ws.id, viewport, {
         ...env,
+        tint: (colors) => this.tint(ws.id, colors),
         emit: (values) => { for (const [k, v] of Object.entries(values)) { const el = outputs.get(k); if (!el || el.textContent === v) continue; el.textContent = v; this.grown(el) } },
       }, (on) => (on ? this.lenis.stop() : this.lenis.start()))
       this.hosts.set(ws.id, host)
@@ -91,13 +92,19 @@ export class Desktop {
 
     // Si la persona mueve el scroll, manda ella.
     this.lenis.on('virtual-scroll', ({ deltaX, deltaY }) => { if (deltaX || deltaY) this.goal = null })
-    addEventListener('hashchange', () => this.go((location.hash.slice(1) || 'inicio') as WorkspaceId))
+    addEventListener('hashchange', () => this.go(this.asked() ?? 'inicio'))
 
     gsap.to(this.boot, { t: 1, duration: env.reducedMotion ? 0 : 0.9, ease: 'expo.out', delay: env.reducedMotion ? 0 : 0.15 })
-    const from = location.hash.slice(1) as WorkspaceId
-    if (this.ids.includes(from)) this.go(from, true)
+    const from = this.asked()
+    if (from) this.go(from, true)
     gsap.ticker.lagSmoothing(0)
     gsap.ticker.add((now, delta) => this.frame(now, delta))
+  }
+
+  /** Escritorio que pide la dirección. #rodfiles es el nombre que tenía Ghostshell en enlaces viejos. */
+  private asked(): WorkspaceId | undefined {
+    const id = location.hash.slice(1).replace('rodfiles', 'ghostshell') as WorkspaceId
+    return this.ids.includes(id) ? id : undefined
   }
 
   /** Destino del vuelo en curso: si la página se recalcula en pleno vuelo, hay que retomarlo. */
@@ -314,8 +321,25 @@ export class Desktop {
     return `perspective(${this.distance.toFixed(2)}px) matrix3d(${f(e[0]!)},${f(-e[1]!)},${f(e[2]!)},0,${f(-e[4]!)},${f(e[5]!)},${f(-e[6]!)},0,${f(e[8]!)},${f(-e[9]!)},${f(e[10]!)},0,${f(e[12]!)},${f(-e[13]!)},${f(z)},1)`
   }
 
+  /** Lleva los colores de un escritorio a otros, o de vuelta a los suyos si `colors` viene vacío. */
+  private tint(id: WorkspaceId, colors: Partial<Scheme>): void {
+    const k = this.ids.indexOf(id), from = this.schemes[k]!, to: Scheme = { ...projects.find((p) => p.id === id)!.scheme, ...colors }
+    const hex = (x: string, y: string, t: number) => `#${c0.set(x).lerp(c1.set(y), t).getHexString()}`
+    const run = { t: 0 }
+    gsap.killTweensOf(this.tinting)
+    this.tinting = run
+    gsap.to(run, { t: 1, duration: this.env.reducedMotion ? 0 : 0.9, ease: 'power2.out', onUpdate: () => {
+      const next = { ...to }
+      for (const key of ['skyTop', 'skyBottom', 'rockLight', 'rockShade', 'window', 'text', 'muted', 'accent'] as const) next[key] = hex(from[key], to[key], run.t)
+      next.lamp = hex(from.lamp ?? from.accent, to.lamp ?? to.accent, run.t)
+      next.night = MathUtils.lerp(from.night ?? 0, to.night ?? 0, run.t)
+      this.schemes[k] = next
+    } })
+  }
+  private tinting: object = {}
+
   private theme(a: Scheme, b: Scheme, t: number): void {
-    const key = `${a.window}${b.window}${t.toFixed(3)}`
+    const key = `${a.window}${a.accent}${b.window}${b.accent}${t.toFixed(3)}`
     if (key === this.themeKey) return
     this.themeKey = key
     const root = document.documentElement.style
@@ -328,15 +352,16 @@ export class Desktop {
   }
   private themeKey = ''
 
-  /** Marca el avance en la barra: el comecocos de mis dotfiles se come los escritorios visitados. */
+  /** Marca el avance en la barra como Ghostshell: el borde de adelante sale primero y el de atrás lo alcanza. */
   private settle(u: number, dt: number): void {
     const link = this.links[0]!
-    this.muncher.style.transform = `translateX(${(u * link.offsetWidth).toFixed(1)}px)`
+    const i = Math.floor(u), f = u - i, slot = link.offsetWidth
+    const back = smooth(MathUtils.clamp((f - 0.3) / 0.7, 0, 1)), front = smooth(MathUtils.clamp(f / 0.7, 0, 1))
+    this.pill.style.transform = `translateX(${((i + back) * slot).toFixed(1)}px)`
+    this.pill.style.width = `${((1 + front - back) * slot - 4).toFixed(1)}px`
     const moving = Math.abs(this.lenis.scroll - this.lastScroll) > 0.3
     this.lastScroll = this.lenis.scroll
-    this.muncher.style.setProperty('--mouth', `${moving ? 8 + Math.abs(Math.sin(this.time * 12)) * 38 : 35}deg`)
     this.links.forEach((l, k) => {
-      l.toggleAttribute('data-eaten', k < u - 0.1)
       if (k === Math.round(u)) l.setAttribute('aria-current', 'true')
       else l.removeAttribute('aria-current')
     })

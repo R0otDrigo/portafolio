@@ -23,7 +23,7 @@ export function setupTerminal(actions: Actions): void {
 
   const print = (text: string, command = false) => {
     const p = document.createElement('p')
-    if (command) p.append(Object.assign(document.createElement('b'), { textContent: '$' }), ' ')
+    if (command) p.append(Object.assign(document.createElement('b'), { textContent: '❯' }), ' ')
     p.append(text)
     log.append(p)
     log.scrollTop = log.scrollHeight
@@ -39,7 +39,8 @@ export function setupTerminal(actions: Actions): void {
     log.scrollTop = log.scrollHeight
   }
   const clean = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
-  const find = (q: string) => (clean(q) ? projects.find((p) => clean(p.windowTitle).includes(clean(q)) || clean(p.name).includes(clean(q))) : undefined)
+  /** Nombre anterior de Ghostshell. */
+  const find = (q: string) => (clean(q) === 'rodfiles' ? projects.find((p) => p.id === 'ghostshell') : clean(q) ? projects.find((p) => clean(p.windowTitle).includes(clean(q)) || clean(p.name).includes(clean(q))) : undefined)
 
   const check = async (flag: string) => {
     if (!flag) return print(t('Escríbela así: bandera R0ot{...}', 'Type it like this: flag R0ot{...}'))

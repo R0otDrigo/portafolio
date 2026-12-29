@@ -1,4 +1,4 @@
-// Menú tipo rofi: se abre con / o Ctrl+K y filtra escritorios y acciones.
+// Menú de Ghostshell: sale de la isla, se abre con / o Ctrl+K y filtra escritorios y acciones.
 import { t } from '../data/lang'
 
 export interface Entry { label: string; hint: string; key?: string; run(): void }
@@ -44,6 +44,6 @@ export function setupLauncher(entries: Entry[]): { open(): void } {
     else if (e.key === 'Enter') { e.preventDefault(); choose(at) }
   })
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close() })
-  document.querySelector('#menu-open')!.addEventListener('click', open)
+  for (const id of ['#menu-open', '#island']) document.querySelector(id)!.addEventListener('click', open)
   return { open }
 }

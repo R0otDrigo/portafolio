@@ -231,3 +231,74 @@ export function stab(ctx: Ctx, out: AudioNode, at: number, chord: readonly numbe
   const left = p.pan(-0.3, tone), right = p.pan(0.3, tone)
   chord.forEach((m, i) => p.osc(type, hz(m), i % 2 ? left : right, at, end, i % 2 ? 6 : -6))
 }
+
+// ---------- Club ----------
+
+/** Saturación suave: aplasta los picos y agrega armónicos. */
+export function driveCurve(amount: number) {
+  const curve = new Float32Array(1025), top = Math.tanh(amount)
+  for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / 512) - 1) * amount) / top
+  return curve
+}
+const KICK_CURVE = driveCurve(2.4)
+
+/** Bombo de club: golpe seco, cuerpo que baja a 47 Hz y un poco de saturación. */
+export const clubKick: Hit = (ctx, out, at, level) => {
+  const p = new Patch(ctx, out)
+  const shape = p.add(new WaveShaperNode(ctx, { curve: KICK_CURVE }), p.gain(level))
+  const g = p.gain(0, shape)
+  g.gain.setValueAtTime(0.9, at)
+  g.gain.setValueAtTime(0.9, at + 0.07)
+  g.gain.setTargetAtTime(0, at + 0.07, 0.065)
+  const o = p.osc('sine', 230, g, at, at + 0.5)
+  o.frequency.setValueAtTime(230, at)
+  o.frequency.setTargetAtTime(90, at, 0.008)
+  o.frequency.setTargetAtTime(47, at + 0.025, 0.03)
+  const click = p.gain(0)
+  p.buffer(noise('white'), p.filter('highpass', 2500, 0.5, click), at, pluckEnv(click.gain, at, level * 0.35, 0.001, 0.018))
+}
+
+/** Bajo electro: sierras desafinadas y un filtro con resonancia que se abre y se cierra en cada nota. */
+export function electroBass(ctx: Ctx, out: AudioNode, at: number, midi: number, hold: number, level: number, bright: number) {
+  const p = new Patch(ctx, out)
+  const g = p.gain(0)
+  g.gain.setValueAtTime(0, at)
+  g.gain.linearRampToValueAtTime(level, at + 0.004)
+  g.gain.setTargetAtTime(0, at + hold, 0.014)
+  const end = at + hold + 0.1
+  const tone = p.filter('lowpass', bright, 7, g)
+  tone.frequency.setValueAtTime(bright * 0.3, at)
+  tone.frequency.exponentialRampToValueAtTime(bright, at + 0.03)
+  tone.frequency.setTargetAtTime(bright * 0.22, at + 0.03, 0.06)
+  p.osc('sawtooth', hz(midi), tone, at, end, -9)
+  p.osc('sawtooth', hz(midi), tone, at, end, 9)
+  p.osc('square', hz(midi + 12), p.gain(0.3, tone), at, end)
+  p.osc('sine', hz(midi), p.gain(0.7, g), at, end)
+}
+
+/** Supersaw: cada nota son tres sierras abiertas en estéreo. */
+export function superSaw(ctx: Ctx, out: AudioNode, at: number, chord: readonly number[], hold: number, level: number, bright: number, attack = 0.004) {
+  const p = new Patch(ctx, out)
+  const g = p.gain(0)
+  g.gain.setValueAtTime(0, at)
+  g.gain.linearRampToValueAtTime(level, at + attack)
+  g.gain.setTargetAtTime(level * 0.6, at + attack, 0.12)
+  g.gain.setTargetAtTime(0, at + hold, 0.035)
+  const end = at + hold + 0.25
+  const tone = p.filter('lowpass', bright, 0.9, g)
+  const sides = [p.pan(-0.75, tone), tone, p.pan(0.75, tone)]
+  chord.forEach((m, i) => sides.forEach((to, k) => p.osc('sawtooth', hz(m), to, at, end, (k - 1) * (13 + i * 2))))
+}
+
+/** Barrido de ruido que sube hasta el drop. */
+export function riser(ctx: Ctx, out: AudioNode, at: number, length: number, level: number) {
+  const p = new Patch(ctx, out)
+  const g = p.gain(0)
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(level, at + length)
+  g.gain.setTargetAtTime(0, at + length, 0.01)
+  const tone = p.filter('bandpass', 500, 1.4, g)
+  tone.frequency.setValueAtTime(500, at)
+  tone.frequency.exponentialRampToValueAtTime(9000, at + length)
+  p.buffer(noise('white'), tone, at, at + length + 0.08)
+}

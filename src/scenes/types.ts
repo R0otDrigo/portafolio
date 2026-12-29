@@ -1,5 +1,6 @@
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { Sound } from '../audio/types'
+import type { Scheme } from '../data/content'
 
 /** Lo que recibe cada escena en cada cuadro. */
 export interface SceneFrame {
@@ -29,6 +30,8 @@ export interface SceneEnv {
   sound: Sound
   /** Actualiza los datos en vivo de la ventana de controles. Las claves son los id de `readouts` en content.ts. */
   emit(values: Record<string, string>): void
+  /** Cambia los colores de toda la web mientras se está en este escritorio, como hace matugen con el fondo. */
+  tint?(colors: Partial<Scheme>): void
 }
 
 /**

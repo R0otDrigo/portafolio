@@ -1,5 +1,5 @@
 import {
-  campana, clap, conga, guiro, hiss, kick, note, quena, roundBass, sawBass, sing, snare, stab, synthPluck, type Hit,
+  campana, clap, clubKick, conga, electroBass, guiro, hiss, kick, note, quena, roundBass, sing, snare, stab, synthPluck, type Hit,
 } from './instruments'
 import { clamp, glide, type Bus } from './kit'
 import { sung, type Vowel } from './samples'
@@ -107,7 +107,7 @@ const B_BASS: readonly Note[] = [[2, 0, 1.6], [6, 0, 1], [7, 12, 0.8], [10, 0, 1
 // ---------- Batería ----------
 
 const HIT = {
-  bombo: kick(55, 0.26), kick: kick(55, 0.3, 3.4),
+  bombo: kick(55, 0.26), kick: clubKick,
   long: guiro(0.17), short: guiro(0.065),
   low: conga(220, 0.22, -0.2), high: conga(330, 0.15, -0.35),
   timbal: snare(330, 1, 0.09, 3200), roll: snare(220, 0.7, 0.11, 2600),
@@ -262,7 +262,7 @@ export class DeckRun {
       }
     }
     if (drums) {
-      if (step % 4 === 0) HIT.kick(ctx, drums, at, 0.42)
+      if (step % 4 === 0) HIT.kick(ctx, drums, at, 0.26)
       if (step === 4 || step === 12) clap(ctx, drums, at, 0.36)
       if (step % 4 === 2) HIT.open(ctx, drums, at, 0.17)
       else HIT.hat(ctx, drums, at, step % 2 ? 0.07 : 0.1)
@@ -272,7 +272,7 @@ export class DeckRun {
       if (bar === 0 && step === 0 && pass) HIT.crash(ctx, drums, at, 0.09)
     }
     const bass = this.lane('B', 'bass')
-    if (bass) for (const [when, up, length] of B_BASS) if (when === step) sawBass(ctx, bass, at, B_ROOTS[bar] + up, length * s, 0.3, up ? 1900 : 1600)
+    if (bass) for (const [when, up, length] of B_BASS) if (when === step) electroBass(ctx, bass, at, B_ROOTS[bar] + up, length * s, 0.19, up ? 2100 : 1500)
     const melody = this.lane('B', 'melody')
     if (melody) {
       for (const [when, top] of B_RIFF[bar]) {

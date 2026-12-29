@@ -1,21 +1,20 @@
-// "kali": mi escritorio como maqueta flotante. Fondo, ventanas y barras son tres capas reales que se pueden separar.
-// El reparto de ventanas sale de rodfiles-arbol.ts, que sigue las reglas de bspwm.
+// Ghostshell: mi escritorio como maqueta flotante. Fondo, ventanas y barra son tres capas reales que se pueden separar.
+// El reparto de ventanas sale de ghostshell-arbol.ts. Al cambiar de fondo, cambian los colores de la maqueta y de toda la web.
 import { t as tr } from '../data/lang'
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, LineBasicMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, LineBasicMaterial,
   LinearFilter, LineSegments, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Shape, ShapeGeometry, SRGBColorSpace,
   Vector3, type Material, type MeshBasicMaterialParameters,
 } from 'three'
 import type { SceneFactory } from './types'
-import { Arbol, type Lado, type Rect } from './rodfiles-arbol'
-import { crearPerro, PERRO } from './rodfiles-perro'
-import { BARRAS, C, etiqueta, LETRA, pintarFondo, prepararBarra, VENTANAS, type Hoja2D, type Marcas } from './rodfiles-pantallas'
+import { Arbol, type Lado, type Rect } from './ghostshell-arbol'
+import { ARCH, BARRAS, C, etiqueta, LETRA, pintarFondo, pintarIsla, TEMAS, usarTema, VENTANAS, type Hoja2D, type Marcas } from './ghostshell-pantallas'
 
 const U = 0.01 // 1 unidad de la escena = 100 px CSS
 const INICIALES = 3
 const T_REACOMODO = 0.34, T_AVISO = 0.45
 const GROSOR = 0.05
-const CAPAS = [[tr('Fondo', 'Wallpaper'), 'feh'], [tr('Ventanas', 'Windows'), 'bspwm'], [tr('Barras', 'Bars'), 'polybar']] as const
+const CAPAS = [[tr('Fondo', 'Wallpaper'), 'Ghostshell'], [tr('Ventanas', 'Windows'), 'Hyprland'], [tr('Barra', 'Bar'), 'Quickshell']] as const
 
 /** Material sin luz que llega a la pantalla con su color exacto: deshace el oscurecido del NeutralToneMapping. */
 function plano(p: MeshBasicMaterialParameters, nitido = false) {
@@ -26,7 +25,7 @@ function plano(p: MeshBasicMaterialParameters, nitido = false) {
     // las texturas con texto prefieren el nivel más nítido
     if (nitido) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -0.7);')
   }
-  m.customProgramCacheKey = () => `rodfiles-plano-${nitido}`
+  m.customProgramCacheKey = () => `ghostshell-plano-${nitido}`
   return m
 }
 
@@ -63,12 +62,33 @@ function cara(w: number, h: number, r: number) {
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5)
   return g
 }
+/** Recorta un plano con esquinas redondeadas. `tam` es ancho, alto y radio en la misma unidad. */
+function esquinas(m: MeshBasicMaterial) {
+  const tam = { value: new Vector3(1, 1, 0) }, antes = m.onBeforeCompile, clave = m.customProgramCacheKey()
+  m.transparent = true
+  m.onBeforeCompile = (s, r) => {
+    antes.call(m, s, r)
+    s.uniforms.uTam = tam
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEsq;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEsq = position.xy;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEsq; uniform vec3 uTam;')
+      .replace('#include <opaque_fragment>', 'vec2 q = abs(vEsq) * uTam.xy - uTam.xy * .5 + uTam.z; float lejos = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uTam.z; diffuseColor.a *= 1. - smoothstep(-.5, .5, lejos / max(fwidth(lejos), 1e-5));\n#include <opaque_fragment>')
+  }
+  m.customProgramCacheKey = () => clave + '-esquinas'
+  return tam.value
+}
+/** Logo de Arch en relieve, de alto 1. */
+function crearLogo() {
+  const f = new Shape()
+  ARCH.forEach(([x, y], i) => (i ? f.lineTo(x / 12 - 0.5, 0.5 - y / 12) : f.moveTo(x / 12 - 0.5, 0.5 - y / 12)))
+  return new ExtrudeGeometry(f, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelOffset: -0.03, bevelSegments: 1 }).translate(0, 0, 0.05)
+}
 const suave = (t: number) => t * t * (3 - 2 * t)
 const copiar = (a: Rect, b: Rect) => { a.x = b.x; a.y = b.y; a.w = b.w; a.h = b.h }
 
 interface Ventana {
   id: string
-  lienzo: Lienzo; malla: Mesh<PlaneGeometry, MeshBasicMaterial>
+  lienzo: Lienzo; malla: Mesh<PlaneGeometry, MeshBasicMaterial>; marco: Mesh<PlaneGeometry, MeshBasicMaterial>
+  tamMalla: Vector3; tamMarco: Vector3
   marcas: Marcas
   de: Rect; a: Rect; ahora: Rect
   t: number // avance de la transición, de 0 a 1
@@ -76,13 +96,13 @@ interface Ventana {
   brillo: number // 0 borde normal, 1 con foco
 }
 
-export const createRodfilesScene: SceneFactory = (env) => {
+export const createGhostshellScene: SceneFactory = (env) => {
   const alto = env.quality === 'high', quieto = env.reducedMotion
   const aniso = Math.min(alto ? 8 : 4, env.renderer.capabilities.getMaxAnisotropy())
   const scene = new Scene()
-  scene.background = new Color('#24283b')
+  scene.background = new Color('#10161d')
   const camera = new PerspectiveCamera(26, 1, 2, 120)
-  const clave = new DirectionalLight('#f1f5ff', 3.4), relleno = new DirectionalLight('#7aa2f7', 0.7)
+  const clave = new DirectionalLight('#f1f5ff', 3.4), relleno = new DirectionalLight('#8fb8d9', 0.7)
   clave.position.set(-4.5, 6, 7); relleno.position.set(6, -1, 3)
   scene.add(clave, relleno, new HemisphereLight('#cdd6ec', '#5a5f70', 1.2))
 
@@ -91,20 +111,24 @@ export const createRodfilesScene: SceneFactory = (env) => {
   scene.add(pared, capaV, capaB)
 
   // telón: un degradado muy suave alrededor del escritorio
-  const lTelon = new Lienzo(1)
-  {
+  const lTelon = new Lienzo(1), mezcla = new Color()
+  const pintarTelon = () => {
     const c = lTelon.preparar(256, 256, 1), g = c.createRadialGradient(128, 105, 10, 128, 128, 175)
-    g.addColorStop(0, '#3a4263'); g.addColorStop(0.55, '#2a3049'); g.addColorStop(1, '#1d2134')
+    const tono = (k: number) => `#${mezcla.set(C.fondo).lerp(new Color(C.linea), k).getHexString()}`
+    g.addColorStop(0, tono(1)); g.addColorStop(0.55, tono(0.6)); g.addColorStop(1, tono(0.2))
     c.fillStyle = g; c.fillRect(0, 0, 256, 256)
   }
   const telon = new Mesh(new PlaneGeometry(1, 1), plano({ map: lTelon.tx, depthWrite: false, dithering: true }))
   telon.renderOrder = -2; telon.frustumCulled = false
   scene.add(telon)
 
-  const lFondo = new Lienzo(aniso)
-  const placa = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), plano({ color: '#3b4261' }))
+  const lFondo = new Lienzo(aniso), lAntes = new Lienzo(aniso)
+  const placa = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), plano({ color: C.linea }))
   const mural = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), plano({ map: lFondo.tx }))
-  pared.add(placa, mural)
+  // el fondo anterior queda encima y se desvanece
+  const antes = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), plano({ map: lAntes.tx, transparent: true, opacity: 0, depthWrite: false }))
+  antes.position.z = 0.003; antes.visible = false
+  pared.add(placa, mural, antes)
 
   // sombra blanda de cada ventana y barra sobre el fondo
   const N = 48, datos = new Uint8Array(N * N * 4), borde = (i: number) => suave(MathUtils.clamp(Math.min(i, N - 1 - i) / 13, 0, 1))
@@ -115,20 +139,20 @@ export const createRodfilesScene: SceneFactory = (env) => {
   sombras.frustumCulled = false
   pared.add(sombras)
 
-  const marcos = new InstancedMesh(new BoxGeometry(1, 1, 1), plano({ color: '#ffffff' }), VENTANAS.length)
-  marcos.frustumCulled = false
-  capaV.add(marcos)
   const ventanas: Ventana[] = VENTANAS.map(({ id }) => {
-    const lienzo = new Lienzo(aniso), malla = new Mesh(new PlaneGeometry(1, 1), plano({ map: lienzo.tx }, true))
-    malla.visible = false
-    capaV.add(malla)
+    const lienzo = new Lienzo(aniso), malla = new Mesh(new PlaneGeometry(1, 1), plano({ map: lienzo.tx }, true)), marco = new Mesh(new PlaneGeometry(1, 1), plano({ color: '#ffffff' }))
+    const tamMalla = esquinas(malla.material), tamMarco = esquinas(marco.material)
+    malla.visible = marco.visible = false
+    marco.renderOrder = 1; malla.renderOrder = 2
+    capaV.add(marco, malla)
     const r = () => ({ x: 0, y: 0, w: 0, h: 0 })
-    return { id, lienzo, malla, marcas: {}, de: r(), a: r(), ahora: r(), t: 1, abierta: false, brillo: 0 }
+    return { id, lienzo, malla, marco, tamMalla, tamMarco, marcas: {}, de: r(), a: r(), ahora: r(), t: 1, abierta: false, brillo: 0 }
   })
   const porId = new Map(ventanas.map((v) => [v.id, v]))
-  const perro = new Mesh(crearPerro(), new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82 }))
-  const cursor = new Mesh(new PlaneGeometry(1, 1), plano({ color: C.texto }))
-  capaV.add(perro, cursor)
+  const logo = new Mesh(crearLogo(), new MeshStandardMaterial({ color: C.acento, flatShading: true, roughness: 0.45, metalness: 0.15 }))
+  const cursor = new Mesh(new PlaneGeometry(1, 1), plano({ color: C.texto, transparent: true }))
+  logo.renderOrder = cursor.renderOrder = 3
+  capaV.add(logo, cursor)
 
   const barras = BARRAS.map(() => {
     const lienzo = new Lienzo(aniso), malla = new Mesh<BufferGeometry, MeshBasicMaterial>(new BufferGeometry(), plano({ map: lienzo.tx }, true))
@@ -136,9 +160,14 @@ export const createRodfilesScene: SceneFactory = (env) => {
     capaB.add(cuerpo, malla)
     return { lienzo, malla, cuerpo, rect: { x: 0, y: 0, w: 0, h: 0 } as Rect }
   })
+  const isla = { lienzo: new Lienzo(aniso), marco: new Mesh(new PlaneGeometry(1, 1), plano({ color: C.linea })), cara: new Mesh(new PlaneGeometry(1, 1), plano({ color: '#ffffff' }, false)), abre: 0, meta: 0, pintada: -1, rect: { x: 0, y: 0, w: 0, h: 0 } as Rect }
+  isla.cara.material.map = isla.lienzo.tx
+  const tamIsla = esquinas(isla.cara.material), tamMarcoIsla = esquinas(isla.marco.material)
+  isla.marco.renderOrder = 4; isla.cara.renderOrder = 5
+  capaB.add(isla.marco, isla.cara)
 
   // solo en la vista por capas: nombres, contorno de cada capa y las cuatro guías que las unen
-  const lineas = new LineBasicMaterial({ color: '#7f8dc4', transparent: true, opacity: 0 })
+  const lineas = new LineBasicMaterial({ color: '#8494a3', transparent: true, opacity: 0 })
   const guias = new LineSegments(new BufferGeometry(), lineas)
   guias.geometry.setAttribute('position', new BufferAttribute(new Float32Array(24 * 3), 3))
   guias.frustumCulled = false
@@ -150,7 +179,8 @@ export const createRodfilesScene: SceneFactory = (env) => {
   })
 
   // ------------------------------------------------------------------ medidas (px CSS; y hacia abajo)
-  const arbol = new Arbol(), desk = { w: 600, h: 400, gap: 6, borde: 2, barra: 24, fs: 11, k: 2, D: 1.4 }
+  const NORMAL = new Color(C.linea), FOCO = new Color(C.acento)
+  const arbol = new Arbol(), desk = { w: 600, h: 400, gap: 6, borde: 2, radio: 8, barra: 24, fs: 11, k: 2, D: 1.4 }
   const area: Rect = { x: 0, y: 0, w: 1, h: 1 }
   const X = (x: number) => (x - desk.w / 2) * U, Y = (y: number) => (desk.h / 2 - y) * U
   let historial: string[] = [] // de la más antigua a la que tiene el foco
@@ -215,19 +245,24 @@ export const createRodfilesScene: SceneFactory = (env) => {
     placa.geometry.dispose(); mural.geometry.dispose()
     placa.geometry = new ExtrudeGeometry(redondeado(W + 0.07, H + 0.07, r + 0.035), { depth: 0.1, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -0.106)
     mural.geometry = cara(W, H, r)
+    antes.geometry = mural.geometry
     pintarFondo(lFondo.preparar(w, h, Math.min(k, 1.5)), w, h)
+    pintarTelon()
 
-    const anchos = [0.375, 0.2, 0.365], y = gap, bh = desk.barra
+    const anchos = [0.3, 0.2], y = gap, bh = desk.barra
     barras.forEach((b, i) => {
-      const bw = Math.round((w - gap * 2) * anchos[i]!), x = i === 0 ? gap : i === 1 ? (w - bw) / 2 : w - gap - bw
+      const bw = Math.round((w - gap * 2) * anchos[i]!), x = i === 0 ? gap : w - gap - bw
       b.rect = { x, y, w: bw, h: bh }
       const o: Hoja2D = { ctx: b.lienzo.preparar(bw - 3, bh - 3, k, C.fondo), w: bw - 3, h: bh - 3, fs: desk.fs * 0.94 }
-      prepararBarra(o); BARRAS[i]!(o)
+      b.cuerpo.material.color.set(C.linea)
+      BARRAS[i]!(o)
       b.malla.geometry.dispose(); b.cuerpo.geometry.dispose()
-      const rb = Math.min(bh * 0.34, 9) * U, cx = X(x + bw / 2), cy = Y(y + bh / 2)
+      const rb = (bh / 2 - 0.5) * U, cx = X(x + bw / 2), cy = Y(y + bh / 2)
       b.cuerpo.geometry = new ExtrudeGeometry(redondeado(bw * U, bh * U, rb), { depth: GROSOR, bevelEnabled: false, curveSegments: 6 }).translate(cx, cy, -GROSOR)
-      b.malla.geometry = cara((bw - 3) * U, (bh - 3) * U, rb - 0.012).translate(cx, cy, 0.004)
+      b.malla.geometry = cara((bw - 3) * U, (bh - 3) * U, rb - 0.015).translate(cx, cy, 0.004)
     })
+    isla.pintada = -1; isla.marco.material.color.set(C.linea); placa.material.color.set(C.linea)
+    logo.material.color.set(C.acento); cursor.material.color.set(C.texto); FOCO.set(C.acento); NORMAL.set(C.linea)
     Object.assign(area, { x: 0, y: gap + bh, w, h: h - gap - bh })
     arbol.medir(area, gap)
 
@@ -241,21 +276,24 @@ export const createRodfilesScene: SceneFactory = (env) => {
   }
 
   const M = new Matrix4(), V = new Vector3(), S = new Vector3(), Q = new Quaternion(), tono = new Color()
-  const NORMAL = new Color('#363d5c'), FOCO = new Color(C.azul), ROJO = new Color(C.rojo)
+  const ROJO = new Color(C.rojo)
   const ponerSombra = (i: number, r: Rect, sep: number) => {
     const e = 9 + sep * 6, x = r.w > 1 && r.h > 1 ? 1 : 0
     sombras.setMatrixAt(i, M.compose(V.set(X(r.x + r.w / 2) + 0.03 + sep * 0.1, Y(r.y + r.h / 2) - 0.05 - sep * 0.1, 0.006), Q, S.set((r.w + e * 2) * U * x, (r.h + e * 2) * U * x, 1)))
   }
 
-  /** Pasa los rectángulos a la escena: marcos, contenido recortado (no estirado), perro y cursor. */
+  /** Pasa los rectángulos a la escena: marcos, contenido recortado (no estirado), logo y cursor. */
   const colocar = (sep: number, prende: boolean) => {
-    perro.visible = cursor.visible = false
+    logo.visible = cursor.visible = false
     ventanas.forEach((v, i) => {
       const r = v.ahora, b = desk.borde, se = r.w > 0.5 && r.h > 0.5
-      marcos.setMatrixAt(i, M.compose(V.set(X(r.x + r.w / 2), Y(r.y + r.h / 2), -GROSOR / 2), Q, S.set(se ? r.w * U : 0, se ? r.h * U : 0, GROSOR)))
+      v.marco.visible = se
+      v.marco.position.set(X(r.x + r.w / 2), Y(r.y + r.h / 2), 0)
+      v.marco.scale.set(Math.max(r.w, 0.5) * U, Math.max(r.h, 0.5) * U, 1)
+      v.tamMarco.set(r.w, r.h, Math.min(desk.radio, r.w / 2, r.h / 2))
       tono.copy(NORMAL).lerp(FOCO, v.brillo)
       if (aviso > 0 && v.id === foco()) tono.lerp(ROJO, Math.sin((aviso / T_AVISO) * Math.PI))
-      marcos.setColorAt(i, tono)
+      v.marco.material.color.copy(tono)
       ponerSombra(i, r, sep)
       const w = r.w - b * 2, h = r.h - b * 2
       v.malla.visible = w > 0.5 && h > 0.5
@@ -263,15 +301,16 @@ export const createRodfilesScene: SceneFactory = (env) => {
       const x0 = r.x + b, y0 = r.y + b
       v.malla.position.set(X(x0 + w / 2), Y(y0 + h / 2), 0.004)
       v.malla.scale.set(w * U, h * U, 1)
+      v.tamMalla.set(w, h, Math.min(Math.max(0, desk.radio - b), w / 2, h / 2))
       v.lienzo.tx.repeat.set(w / v.lienzo.w, h / v.lienzo.h)
       v.lienzo.tx.offset.set(0, 1 - h / v.lienzo.h)
-      const p = v.marcas.perro
+      const p = v.marcas.logo
       if (p) {
-        // mientras la ventana cambia de tamaño el perro no se sale de ella
-        const a = Math.min(p.alto, h * 0.94, (w * 0.96) / PERRO.ancho)
-        perro.visible = a > 4
-        perro.position.set(X(x0 + Math.min(p.x, w / 2 + Math.max(0, p.x - v.lienzo.w / 2))), Y(y0 + Math.min(p.y, h / 2 + Math.max(0, p.y - v.lienzo.h / 2))), 0.012)
-        perro.scale.setScalar(Math.max(0.01, a * U))
+        // mientras la ventana cambia de tamaño el logo no se sale de ella
+        const a = Math.min(p.alto, h * 0.94, w * 0.96)
+        logo.visible = a > 4
+        logo.position.set(X(x0 + Math.min(p.x, w / 2 + Math.max(0, p.x - v.lienzo.w / 2))), Y(y0 + Math.min(p.y, h / 2 + Math.max(0, p.y - v.lienzo.h / 2))), 0.012)
+        logo.scale.setScalar(Math.max(0.01, a * U))
       }
       const c = v.marcas.cursor
       if (c && prende && v.id === foco() && v.abierta && c.x + c.w < w && c.y + c.h < h) {
@@ -281,8 +320,36 @@ export const createRodfilesScene: SceneFactory = (env) => {
       }
     })
     barras.forEach((b, i) => ponerSombra(VENTANAS.length + i, b.rect, sep * 1.6))
-    marcos.instanceMatrix.needsUpdate = sombras.instanceMatrix.needsUpdate = true
-    marcos.instanceColor!.needsUpdate = true
+    ponerSombra(VENTANAS.length + 2, isla.rect, sep * 1.6)
+    sombras.instanceMatrix.needsUpdate = true
+  }
+
+  /** Coloca la isla según cuánto esté abierta y la redibuja solo si cambió. */
+  const ponerIsla = () => {
+    const a = isla.abre, bh = desk.barra, w0 = Math.round(desk.fs * 11), w1 = Math.min(desk.w * 0.62, desk.fs * 38), h1 = Math.min(w1 * 0.27, desk.h * 0.34)
+    const w = MathUtils.lerp(w0, w1, a), h = MathUtils.lerp(bh, h1, a)
+    Object.assign(isla.rect, { x: (desk.w - w) / 2, y: desk.gap, w, h })
+    if (Math.abs(a - isla.pintada) < 1e-4) return
+    // abierta tapa todo, también el logo en relieve
+    isla.marco.material.depthTest = isla.cara.material.depthTest = a < 0.02
+    isla.pintada = a
+    const cy = Y(desk.gap + h / 2), r = Math.min(h / 2, desk.fs * 1.6)
+    pintarIsla({ ctx: isla.lienzo.preparar(w - 3, h - 3, desk.k, C.fondo), w: w - 3, h: h - 3, fs: desk.fs }, MathUtils.clamp(a, 0, 1), elegido)
+    isla.marco.position.set(0, cy, 0.006); isla.marco.scale.set(w * U, h * U, 1); tamMarcoIsla.set(w, h, r)
+    isla.cara.position.set(0, cy, 0.01); isla.cara.scale.set((w - 3) * U, (h - 3) * U, 1); tamIsla.set(w - 3, h - 3, r - 1.5)
+  }
+  let elegido = 0, pendiente = -1, espera = 0
+  /** Aplica una paleta: repinta la maqueta y avisa a la web para que cambie con ella. */
+  const aplicar = (i: number) => {
+    const { w, h, k } = desk
+    pintarFondo(lAntes.preparar(w, h, Math.min(k, 1.5)), w, h)
+    antes.visible = !quieto; antes.material.opacity = 1
+    elegido = i
+    usarTema(TEMAS[i]!)
+    montar()
+    for (const v of ventanas) if (v.abierta) pintarVentana(v)
+    env.tint?.(TEMAS[i]!.web)
+    env.emit({ fondo: TEMAS[i]!.nombre })
   }
 
   // ------------------------------------------------------------------ cámara: siempre a la distancia justa
@@ -340,7 +407,7 @@ export const createRodfilesScene: SceneFactory = (env) => {
       const ancho = Math.min(w * 0.9, h * 0.88 * 1.7)
       desk.w = Math.round(ancho); desk.h = Math.round(Math.min(h * 0.86, ancho / 1.12))
       desk.fs = MathUtils.clamp(w * 0.0162, 7.4, 12.5)
-      desk.gap = MathUtils.clamp(w * 0.011, 4, 9); desk.borde = w < 480 ? 1.5 : 2
+      desk.gap = MathUtils.clamp(w * 0.011, 4, 9); desk.borde = w < 480 ? 1.5 : 2; desk.radio = desk.gap * 1.15
       desk.barra = Math.round(desk.fs * 2.5)
       desk.k = Math.min(3, env.renderer.getPixelRatio() * 1.25)
       desk.D = Math.min(desk.w, desk.h * 1.25) * U
@@ -349,6 +416,12 @@ export const createRodfilesScene: SceneFactory = (env) => {
       else { listo = true; for (let i = 0; i < INICIALES; i++) abrir(true); enfocar('fastfetch'); avisar(); for (const v of ventanas) v.brillo = v.id === foco() ? 1 : 0 }
     },
     update({ time, dt, progress, view }) {
+      // la isla se abre, cambia el fondo a mitad de camino y se vuelve a cerrar
+      if (espera > 0 && (espera -= dt) <= 0) isla.meta = 0
+      else if (pendiente >= 0 && espera < 1.5) { const i = pendiente; pendiente = -1; aplicar(i); env.sound.play('good', { gain: 0.4 }) }
+      isla.abre = seguir(isla.abre, isla.meta, 11, dt)
+      ponerIsla()
+      if (antes.visible) { antes.material.opacity = Math.max(0, antes.material.opacity - dt / 0.7); antes.visible = antes.material.opacity > 0 }
       avance = avance < 0 ? progress : seguir(avance, progress, 8, dt)
       // el scroll abre apenas las capas; el botón las separa del todo
       separa = seguir(separa, capas ? 1 : 0, 7.5, dt)
@@ -407,13 +480,20 @@ export const createRodfilesScene: SceneFactory = (env) => {
     action(id) {
       if (id === 'abrir') { if (historial.length < ventanas.length) env.sound.play('open', { gain: 0.6 }); abrir() }
       else if (id === 'cerrar') cerrar()
+      else if (id === 'fondo') {
+        // si se toca varias veces seguidas, cuenta la última
+        const i = ((pendiente >= 0 ? pendiente : elegido) + 1) % TEMAS.length
+        if (quieto) return aplicar(i)
+        pendiente = i; espera = 2.1; isla.meta = 1
+        env.sound.play('open', { gain: 0.6 })
+      }
       else if (id === 'capas') { capas = !capas; env.sound.play('switch', { gain: 0.5, pitch: capas ? 1.1 : 0.9 }) }
     },
-    enter() { avisar() },
+    enter() { avisar(); env.emit({ fondo: TEMAS[elegido]!.nombre }) },
     leave() { sobre = null; toque.abajo = false },
     dispose() {
       vivo = false
-      const vistos = new Set<{ dispose(): void }>([txSombra, lTelon.tx, lFondo.tx, clave, relleno])
+      const vistos = new Set<{ dispose(): void }>([txSombra, lTelon.tx, lFondo.tx, lAntes.tx, isla.lienzo.tx, clave, relleno])
       scene.traverse((o) => {
         if (!(o instanceof Mesh || o instanceof LineSegments)) return
         vistos.add(o.geometry); for (const m of ([] as Material[]).concat(o.material)) vistos.add(m)

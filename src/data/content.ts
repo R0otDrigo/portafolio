@@ -1,9 +1,9 @@
 import type { AmbienceId } from '../audio/types'
 
-/** Diez, como los que crea bspwmrc en mis dotfiles. */
-export type WorkspaceId = 'inicio' | 'perfil' | 'solcito' | 'aula' | 'kchimbos' | 'dj' | 'plaza' | 'reverde' | 'rodfiles' | 'contacto'
+/** Diez, como los de mi Hyprland. */
+export type WorkspaceId = 'inicio' | 'perfil' | 'solcito' | 'aula' | 'kchimbos' | 'dj' | 'plaza' | 'reverde' | 'ghostshell' | 'contacto'
 
-/** Colores del escritorio. Cambian por proyecto, como hace pywal con el fondo de pantalla. */
+/** Colores del escritorio. Cambian por proyecto, como hace matugen con el fondo de pantalla. */
 export interface Scheme {
   skyTop: string
   skyBottom: string
@@ -54,15 +54,15 @@ export const person = {
 }
 
 export const home = {
-  lead: 'Hago apps y herramientas, y me estoy enfocando en ciberseguridad.',
-  body: 'Practico en laboratorios y CTF. Aquí están los proyectos que hice por gusto, con lo que usé en cada uno y cómo cuido los datos.',
+  lead: 'Soy Rodrigo Estefanero. Hago apps y herramientas de punta a punta, desde la base de datos hasta la pantalla.',
+  body: 'Estudio Ingeniería de Sistemas en la UNSA, en Arequipa, y me estoy metiendo en ciberseguridad. Aquí están mis proyectos, con lo que usé en cada uno y cómo cuido los datos.',
 }
 
 export const profile = {
-  lead: 'Soy Rodrigo Estefanero, desarrollador en Arequipa.',
+  lead: 'Desarrollo software en Arequipa y estudio Ingeniería de Sistemas en la UNSA.',
   body: [
     'Programo de punta a punta, desde la base de datos hasta la pantalla. Me importa cómo puede fallar lo que construyo, sobre todo en seguridad.',
-    'Ahora me estoy enfocando en ciberseguridad y practico en laboratorios y CTF. Uso Kali Linux con un escritorio que configuré yo mismo.',
+    'Practico ciberseguridad en laboratorios y CTF. Trabajo en Arch Linux con Hyprland y un shell que programé yo.',
   ],
   /** Solo lo que se puede ver en mis repos o en mi perfil de GitHub. */
   stack: [
@@ -79,22 +79,26 @@ export const profile = {
     { id: 'plaza' as WorkspaceId, name: 'Mi Plaza Docente', text: 'El servidor verifica la firma del token de Google, limita los intentos por red y guarda la IP solo como HMAC.' },
     { id: 'inicio' as WorkspaceId, name: 'Esta web', text: 'No usa cookies ni rastreadores. Escribe «huella» en la terminal y verás lo que cualquier página puede saber de ti.' },
   ],
+  also: [
+    { name: 'SIT-Core', href: 'https://github.com/R0otDrigo/unsa-26b-tecobj-sit-core', text: 'Simula en tiempo real los buses de Arequipa sobre calles reales. Lo hicimos entre cinco para un curso, en C++ y Qt.' },
+    { name: 'chamba-cv', href: 'https://github.com/R0otDrigo/chamba-cv', text: 'Le pegas una oferta de trabajo a tu agente de IA y te arma el CV, la carta y el mensaje. Si una cifra no salió de algo que contaste, no pasa.' },
+  ],
 }
 
-/** Tokyo Night, los colores de mis dotfiles. */
+/** Acero azul y cobre sobre negro, los colores que matugen saca de mi fondo. */
 export const homeScheme: Scheme = {
-  skyTop: '#16161e', skyBottom: '#4a5f9e', rockLight: '#b4bfe6', rockShade: '#2b3150',
-  window: '#1a1b26', text: '#d5dcfa', muted: '#929bc7', accent: '#7aa2f7', lamp: '#ffc777', night: 1,
+  skyTop: '#060b12', skyBottom: '#3f6685', rockLight: '#b9cfe0', rockShade: '#1b2d3f',
+  window: '#0b1016', text: '#e3e9ef', muted: '#93a3b1', accent: '#8fb8d9', lamp: '#ffb877', night: 1,
 }
 
 export const profileScheme: Scheme = {
-  skyTop: '#1a1b2e', skyBottom: '#5d5f9c', rockLight: '#bfc3ea', rockShade: '#302f55',
-  window: '#1a1b26', text: '#d5dcfa', muted: '#9a9cc9', accent: '#9ece6a', lamp: '#ffc777', night: 0.9,
+  skyTop: '#0a1119', skyBottom: '#5a7f97', rockLight: '#c3d3dd', rockShade: '#22384a',
+  window: '#0c1218', text: '#e3e9ef', muted: '#96a6b3', accent: '#8fb8d9', lamp: '#ffb877', night: 0.9,
 }
 
 export const contactScheme: Scheme = {
-  skyTop: '#23263f', skyBottom: '#e59a72', rockLight: '#f0cdb4', rockShade: '#4a3a5c',
-  window: '#1c1c2b', text: '#e6e6fa', muted: '#a9a7cc', accent: '#ffb27a', lamp: '#ffd59a', night: 0.75,
+  skyTop: '#142130', skyBottom: '#d58a58', rockLight: '#f0cfb2', rockShade: '#3a3f4c',
+  window: '#11151b', text: '#f0ebe5', muted: '#b0aaa3', accent: '#e39a62', lamp: '#ffcf96', night: 0.75,
 }
 
 export const projects: Project[] = [
@@ -306,37 +310,39 @@ export const projects: Project[] = [
     },
   },
   {
-    id: 'rodfiles',
-    ambience: 'rodfiles',
-    name: 'rodfiles',
-    windowTitle: 'rodfiles',
-    lead: 'Mi escritorio en Kali Linux: bspwm, polybar y un script que lo instala completo.',
+    id: 'ghostshell',
+    ambience: 'ghostshell',
+    name: 'Ghostshell',
+    windowTitle: 'ghostshell',
+    lead: 'Mi escritorio en Arch Linux. La barra, la isla, el lanzador y la pantalla de bloqueo los programé yo.',
     body: [
-      'bspwm reparte las ventanas solo: cada una nueva parte en dos el espacio de la anterior, y casi todo se maneja con el teclado. Esta web copia esa idea, junto con mis colores y las tres barras de arriba.',
-      'La barra muestra mi IP y si la VPN está conectada, dos datos que conviene tener a la vista en un laboratorio.',
+      'Hyprland reparte las ventanas y Ghostshell dibuja lo demás. En otros escritorios ese trabajo se lo dividen Waybar, Rofi, swaync, hyprlock y hyprpaper.',
+      'Cuando cambio el fondo, los colores de todo el sistema salen de la imagen. Aquí también: toca «Cambiar fondo» y mira el volcán. La barra de arriba y su isla son una copia de las mías.',
     ],
     facts: [
-      { value: '17', label: 'paquetes que instala el script' },
-      { value: '10', label: 'escritorios, los mismos que esta web' },
+      { value: '4 800', label: 'líneas de QML, más o menos' },
+      { value: '5', label: 'programas que reemplaza' },
     ],
-    stack: ['bspwm', 'sxhkd', 'Polybar', 'Kitty', 'Rofi', 'Zsh', 'Starship'],
+    stack: ['Arch Linux', 'Hyprland', 'Quickshell', 'QML', 'Lua', 'matugen', 'Kitty', 'Starship'],
     status: 'Lo uso a diario',
-    links: [{ label: 'Ver mis dotfiles', href: 'https://github.com/R0otDrigo/rodfiles' }],
-    sceneTitle: 'kali',
-    sceneHint: 'Abre y cierra ventanas, o separa el escritorio por capas.',
-    sceneAlt: 'Mi escritorio de Kali en miniatura: fondo de montaña oscura, tres barras y ventanas que se reparten el espacio. Se puede separar por capas.',
+    links: [{ label: 'Ver mis dotfiles', href: 'https://github.com/R0otDrigo/rodfiles-hyprland' }],
+    sceneTitle: 'escritorio',
+    sceneHint: 'Cambia el fondo, abre ventanas o separa las capas.',
+    sceneAlt: 'Mi escritorio en miniatura: el Misti de fondo, una barra negra con una isla al centro y ventanas que se reparten el espacio. Al cambiar el fondo cambian los colores de toda la web.',
     controls: [
+      { id: 'fondo', label: 'Cambiar fondo' },
       { id: 'abrir', label: 'super + Enter' },
-      { id: 'cerrar', label: 'super + W' },
+      { id: 'cerrar', label: 'super + Q' },
       { id: 'capas', label: 'Ver por capas' },
     ],
     readouts: [
+      { id: 'fondo', label: 'Fondo', initial: '–' },
       { id: 'ventanas', label: 'Ventanas', initial: '–' },
       { id: 'foco', label: 'En foco', initial: '–' },
     ],
     scheme: {
-      skyTop: '#101722', skyBottom: '#56646f', rockLight: '#a9bcc4', rockShade: '#1b2a38',
-      window: '#1a1b26', text: '#c0caf5', muted: '#8f98c4', accent: '#7aa2f7', lamp: '#7dcfff', night: 0.8,
+      skyTop: '#0a1119', skyBottom: '#47708f', rockLight: '#b4cbdc', rockShade: '#1c3044',
+      window: '#0b1016', text: '#e3e9ef', muted: '#93a3b1', accent: '#8fb8d9', lamp: '#ffb877', night: 0.9,
     },
   },
 ]

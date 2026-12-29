@@ -1,10 +1,10 @@
-// El reparto de bspwm: un árbol binario donde cada hoja es una ventana.
-// Mismas reglas que mi bspwmrc: split_ratio 0.52, window_gap y corte por el lado más largo.
+// El reparto dwindle de Hyprland: un árbol binario donde cada hoja es una ventana.
+// Cada ventana nueva parte por la mitad a la que tiene el foco, por su lado más largo.
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Lado por el que una ventana crece al abrirse y se pliega al cerrarse. */
 export type Lado = 'izq' | 'der' | 'arriba' | 'abajo' | 'centro'
 
-const RATIO = 0.52
+const RATIO = 0.5
 
 interface Nodo { padre: Rama | null; rect: Rect }
 interface Hoja extends Nodo { id: string }
@@ -50,7 +50,7 @@ export class Arbol {
     else {
       const hermano = rama.a === hoja ? rama.b : rama.a
       hermano.padre = rama.padre
-      if (esRama(hermano)) hermano.vertical = masAncho(rama.rect) // removal_adjustment
+      if (esRama(hermano)) hermano.vertical = masAncho(rama.rect)
       this.cambiar(rama.padre, rama, hermano)
     }
     this.repartir()

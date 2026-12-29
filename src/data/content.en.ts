@@ -18,15 +18,15 @@ export interface ProjectText {
 }
 
 export const homeEn = {
-  lead: 'I build apps and tools, and I’m moving into cybersecurity.',
-  body: 'I practice in labs and CTFs. These are projects I made because I wanted to, with what I used in each one and how I protect the data.',
+  lead: 'I’m Rodrigo Estefanero. I build apps and tools end to end, from the database to the screen.',
+  body: 'I study Systems Engineering at UNSA in Arequipa, Peru, and I’m getting into cybersecurity. These are my projects, with what I used in each one and how I protect the data.',
 }
 
 export const profileEn = {
-  lead: 'I’m Rodrigo Estefanero, a developer in Arequipa, Peru.',
+  lead: 'I develop software in Arequipa, Peru, and study Systems Engineering at UNSA.',
   body: [
     'I write software end to end, from the database to the screen. I care about how the things I build can fail, security most of all.',
-    'I’m now focusing on cybersecurity and practice in labs and CTFs. I use Kali Linux on a desktop I set up myself.',
+    'I practice cybersecurity in labs and CTFs. I work on Arch Linux with Hyprland and a shell I wrote myself.',
   ],
   groups: ['Languages', 'Web', 'Mobile', 'Data', 'Systems', 'Security'],
   /** Names that change in English. The rest are the same in both languages. */
@@ -38,6 +38,10 @@ export const profileEn = {
     { name: 'Solcito', text: 'Drops notifications from other apps without reading them, blocks screenshots, and unlocks with a fingerprint or PIN.' },
     { name: 'Mi Plaza Docente', text: 'The server verifies the signature on the Google token, limits attempts per network, and stores the IP only as an HMAC.' },
     { name: 'This site', text: 'No cookies and no trackers. Type “fingerprint” in the terminal to see what any page can learn about you.' },
+  ],
+  also: [
+    'Simulates Arequipa’s buses in real time on real streets. Five of us built it for a course, in C++ and Qt.',
+    'Paste a job posting to your AI agent and it writes the résumé, the cover letter and the message. If a number didn’t come from something you said, it doesn’t get through.',
   ],
 }
 
@@ -135,19 +139,19 @@ export const projectsEn: Partial<Record<WorkspaceId, ProjectText>> = {
     controls: ['Push the probe in', 'Take the probe apart'],
     readouts: [{ label: 'Points measured' }, { label: 'Soil', initial: 'Not measured' }],
   },
-  rodfiles: {
-    lead: 'My Kali Linux desktop: bspwm, polybar, and a script that installs all of it.',
+  ghostshell: {
+    lead: 'My Arch Linux desktop. I wrote the bar, the island, the launcher and the lock screen myself.',
     body: [
-      'bspwm lays out windows on its own: each new one splits the previous one’s space in two, and almost everything is done from the keyboard. This site borrows that idea, along with my colors and the three bars at the top.',
-      'The bar shows my IP and whether the VPN is up, two things worth keeping in sight during a lab.',
+      'Hyprland lays out the windows and Ghostshell draws the rest. Other desktops split that work between Waybar, Rofi, swaync, hyprlock and hyprpaper.',
+      'When I change the wallpaper, the colors of the whole system come from the picture. They do here too: press “Change wallpaper” and watch the volcano. The bar at the top and its island are copies of mine.',
     ],
-    facts: [{ label: 'packages the script installs' }, { label: 'workspaces, same as this site' }],
+    facts: [{ value: '4,800', label: 'lines of QML, more or less' }, { label: 'programs it replaces' }],
     status: 'I use it every day',
     links: ['See my dotfiles'],
-    sceneTitle: 'kali',
-    sceneHint: 'Open and close windows, or pull the desktop apart into layers.',
-    sceneAlt: 'My Kali desktop in miniature: a dark mountain wallpaper, three bars, and windows sharing the space. It can be pulled apart into layers.',
-    controls: ['super + Enter', 'super + W', 'See the layers'],
-    readouts: [{ label: 'Windows' }, { label: 'Focused' }],
+    sceneTitle: 'desktop',
+    sceneHint: 'Change the wallpaper, open windows or pull the layers apart.',
+    sceneAlt: 'My desktop in miniature: the Misti volcano as wallpaper, a black bar with an island in the middle, and windows sharing the space. Changing the wallpaper changes the colors of the whole site.',
+    controls: ['Change wallpaper', 'super + Enter', 'super + Q', 'See the layers'],
+    readouts: [{ label: 'Wallpaper' }, { label: 'Windows' }, { label: 'Focused' }],
   },
 }

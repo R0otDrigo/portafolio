@@ -9,5 +9,5 @@ export const sceneLoaders: Partial<Record<WorkspaceId, () => Promise<SceneFactor
   reverde: () => import('./reverde').then((m) => m.createReverdeScene),
   solcito: () => import('./solcito').then((m) => m.createSolcitoScene),
   plaza: () => import('./plaza').then((m) => m.createPlazaScene),
-  rodfiles: () => import('./rodfiles').then((m) => m.createRodfilesScene),
+  ghostshell: () => import('./ghostshell').then((m) => m.createGhostshellScene),
 }

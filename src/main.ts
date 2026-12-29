@@ -10,7 +10,7 @@ import { person } from './data/content'
 import { lang, t } from './data/lang'
 import { pages } from './data/pages'
 
-const { home, projects } = pages(lang)
+const { projects } = pages(lang)
 
 const root = document.documentElement
 const clock = document.querySelector<HTMLTimeElement>('#clock')!
@@ -46,6 +46,19 @@ function start(): void {
   root.classList.add('desk')
   const desktop = new Desktop(renderer, { renderer, sound, reducedMotion, quality: small ? 'low' : 'high', emit() {} }, sound)
 
+  const labels: Record<string, [string, string]> = { inicio: [person.handle, person.name], perfil: t(['Perfil', 'Quién soy, tecnologías y seguridad'], ['Profile', 'Who I am, my stack and security']), contacto: [t('Contacto', 'Contact'), person.email] }
+  // Isla: en reposo da la hora; se abre un momento para decir qué cambió.
+  const island = document.querySelector<HTMLElement>('#island')!
+  const [title, detail] = island.querySelectorAll<HTMLElement>('.island-news > *')
+  let closing = 0
+  const announce = (name: string, text: string) => {
+    title!.textContent = name
+    detail!.textContent = text
+    island.classList.add('open')
+    clearTimeout(closing)
+    closing = window.setTimeout(() => island.classList.remove('open'), 2400)
+  }
+
   // Sonido
   const button = document.querySelector<HTMLButtonElement>('#sound')!
   const ambience = () => sound.ambience(projects.find((p) => p.id === desktop.active)?.ambience ?? (desktop.active as 'inicio' | 'perfil' | 'contacto'))
@@ -54,22 +67,24 @@ function start(): void {
     ambience()
     if (sound.enabled) sound.play('open')
     button.setAttribute('aria-pressed', String(sound.enabled))
+    island.classList.toggle('playing', sound.enabled)
+    if (sound.enabled) announce(t('Música encendida', 'Music on'), desktop.active === 'dj' ? t('Aquí mezclas tú', 'You mix this one') : 'Electro house, 126 BPM')
     return sound.enabled
   }
   button.addEventListener('click', () => void toggleSound())
-  const path = document.querySelector('#path')!
   const icons = setupIcons()
-  const slugs = t<Record<string, string>>({}, { perfil: 'profile', contacto: 'contact' })
   // Cambiar de idioma te deja en el mismo escritorio.
   const others = document.querySelectorAll<HTMLAnchorElement>('[data-lang]')
-  desktop.onChange = (id) => { icons.show(id === 'perfil'); ambience(); path.textContent = id === 'inicio' ? '' : `/${slugs[id] ?? id}`; for (const a of others) a.hash = id === 'inicio' ? '' : id }
+  desktop.onChange = (id) => { icons.show(id === 'perfil'); ambience(); for (const a of others) a.hash = id === 'inicio' ? '' : id }
   desktop.onChange(desktop.active)
+  const change = desktop.onChange
+  desktop.onChange = (id) => { change(id); const p = projects.find((x) => x.id === id); announce(p?.name ?? labels[id]![0], p ? p.stack.slice(0, 3).join(', ') : labels[id]![1]) }
 
   // Barra: cuadros por segundo de verdad y nivel del sonido.
   const fps = document.querySelector('#fps span')!
   let frames = 0, since = performance.now()
   gsap.ticker.add(() => {
-    if (sound.enabled) button.style.setProperty('--level', sound.level().toFixed(2))
+    if (sound.enabled) island.style.setProperty('--level', sound.level().toFixed(2))
     frames++
     const now = performance.now()
     if (now - since < 1000) return
@@ -79,7 +94,6 @@ function start(): void {
   })
 
   const visit = (href: string) => () => { window.open(href, '_blank', 'noopener') }
-  const labels: Record<string, [string, string]> = { inicio: [person.handle, home.lead], perfil: t(['Perfil', 'Quién soy, tecnologías y seguridad'], ['Profile', 'Who I am, my stack and security']), contacto: [t('Contacto', 'Contact'), person.email] }
   const menu = setupLauncher([
     ...desktop.ids.map((id, i): Entry => {
       const p = projects.find((x) => x.id === id)
@@ -96,7 +110,7 @@ function start(): void {
     const target = e.target as HTMLElement
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return menu.open() }
     if (e.ctrlKey || e.metaKey || e.altKey || target.closest('input, textarea, dialog')) return
-    // Del 1 al 9 y el 0 para el décimo, igual que en bspwm.
+    // Del 1 al 9 y el 0 para el décimo, igual que en mi Hyprland.
     const i = /^\d$/.test(e.key) ? (Number(e.key) + 9) % 10 : -1
     if (desktop.ids[i]) desktop.go(desktop.ids[i]!)
     else if (e.key === '/') { e.preventDefault(); menu.open() }

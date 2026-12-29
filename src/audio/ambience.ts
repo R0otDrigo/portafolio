@@ -1,5 +1,5 @@
 import {
-  conga, hiss, kick, lead, note, pad, rim, roundBass, sawBass, snare, stab, synthPluck, type Hit,
+  clap, clubKick, conga, driveCurve, electroBass, hiss, lead, note, pad, rim, riser, roundBass, snare, stab, superSaw, synthPluck, type Hit,
 } from './instruments'
 import { Patch, glide, hz, noise, pick, pluckEnv, rand, type Bus } from './kit'
 import { spacing, tone, vinyl, type Bank } from './samples'
@@ -46,16 +46,18 @@ interface Song {
   swing?: number
   /** Las piezas de una misma familia siguen el compás de la otra al cambiar de escritorio. */
   family?: string
+  /** Paso en el que arranca si no hay otra pieza a la que seguir. */
+  from?: number
 }
 
 const families = new WeakMap<BaseAudioContext, Map<string, { owner: Stage; n: number; next: number }>>()
 
-function score(s: Stage, { bpm, swing = 0, family }: Song, play: (m: Moment) => void) {
+function score(s: Stage, { bpm, swing = 0, family, from = 0 }: Song, play: (m: Moment) => void) {
   const length = 15 / bpm
   let shared = families.get(s.ctx)
   if (!shared) families.set(s.ctx, (shared = new Map()))
   const last = family ? shared.get(family) : undefined
-  let n = 0
+  let n = from
   s.every(last && last.next > s.start - 0.4 ? 0.01 : 0.5, (at) => {
     if (family) {
       const other = shared.get(family)
@@ -172,15 +174,18 @@ function kalimba(s: Stage, at: number, midi: number, level: number, pan: number)
   }
 }
 
-// ---------- Batería suave ----------
+// ---------- Batería ----------
 
 const KIT = {
-  kick: kick(50, 0.26, 2.6),
-  brush: snare(185, 0.45, 0.13, 1900),
-  snare: snare(180, 0.55, 0.2, 1700),
-  hat: hiss('highpass', 7600, 0.5, 0.04, 0.002, 0.2),
-  open: hiss('highpass', 7000, 0.5, 0.16, 0.004, 0.2),
+  kick: clubKick,
+  clap,
+  snare: snare(210, 0.6, 0.12, 2400),
+  hat: hiss('highpass', 8200, 0.6, 0.04, 0.001, 0.15),
+  open: hiss('highpass', 7200, 0.6, 0.17, 0.003, 0.1),
+  ride: hiss('bandpass', 9500, 1.2, 0.22, 0.002, 0.3),
   shaker: hiss('bandpass', 5600, 0.8, 0.07, 0.016, -0.25),
+  crash: hiss('highpass', 5200, 0.4, 1.6),
+  low: conga(196, 0.22, -0.3), high: conga(294, 0.15, 0.3),
   bombo: conga(92, 0.3, 0.1),
   rim,
 } satisfies Record<string, Hit>
@@ -206,28 +211,11 @@ const NIGHT = {
   chords: [[57, 60, 64, 67], [57, 59, 62, 67], [59, 62, 64, 67], [57, 60, 64, 67], [57, 60, 64, 67], [57, 59, 62, 67], [57, 60, 64, 67], [60, 62, 67, 69]],
   roots: [41, 43, 40, 45, 41, 43, 45, 43],
 }
-const NIGHT_SONG: Song = { bpm: 84, family: 'noche' }
 
-function nightBass(s: Stage, out: AudioNode, m: Moment) {
-  const root = NIGHT.roots[m.bar]
-  if (m.step === 0) roundBass(s.ctx, out, m.at, root, m.s * 5.5, 0.3)
-  if (m.step === 6) roundBass(s.ctx, out, m.at, root, m.s * 1.6, 0.2)
-  if (m.step === 10) roundBass(s.ctx, out, m.at, root, m.s * 4, 0.25)
-}
-
-/** Aula: lo-fi en Fa mayor. Cada acorde lleva séptima y novena. */
+/** Aula: french house en Fa mayor. Cada acorde lleva séptima y novena. */
 const AULA = {
   chords: [[57, 60, 62, 65], [55, 57, 60, 64], [58, 62, 65, 69], [58, 62, 64, 69], [57, 60, 64, 67], [54, 60, 63, 69], [58, 62, 65, 69], [58, 62, 65, 67]],
-  bass: [
-    [[0, 34, 6], [7, 41, 2], [10, 46, 3], [14, 34, 2]],
-    [[0, 33, 6], [7, 40, 2], [10, 33, 4], [15, 32, 1]],
-    [[0, 31, 6], [7, 38, 2], [10, 43, 3], [14, 31, 2]],
-    [[0, 36, 6], [7, 43, 2], [10, 36, 3], [14, 40, 2]],
-    [[0, 41, 6], [7, 36, 2], [10, 41, 3], [14, 40, 2]],
-    [[0, 38, 6], [7, 45, 2], [10, 38, 3], [14, 33, 2]],
-    [[0, 31, 6], [7, 38, 2], [10, 43, 3], [14, 38, 2]],
-    [[0, 36, 6], [8, 36, 2], [11, 43, 2], [14, 36, 2]],
-  ] as Bars<Note>,
+  roots: [34, 33, 31, 36, 29, 38, 31, 36],
   /** Motivo: La-Do y un salto que cambia en cada acorde. */
   tune: [
     [[2, 69, 2], [4, 72, 2], [6, 74, 7]],
@@ -239,25 +227,12 @@ const AULA = {
     [[0, 70, 2], [2, 74, 2], [4, 77, 3], [7, 76, 1], [8, 74, 6]],
     [[2, 72, 2], [4, 70, 2], [6, 69, 2], [8, 67, 6]],
   ] as Bars<Note>,
-  /** La respuesta: solo en los compases pares, más abajo y con aire. */
-  answer: [
-    [],
-    [[6, 67, 1], [7, 69, 3], [10, 72, 2], [12, 76, 4]],
-    [],
-    [[6, 74, 1], [7, 72, 3], [10, 69, 2], [12, 67, 4]],
-    [],
-    [[6, 66, 1], [7, 69, 3], [10, 72, 2], [12, 75, 4]],
-    [[0, 74, 6]],
-    [[6, 65, 1], [7, 67, 3], [10, 70, 2], [12, 72, 4]],
-  ] as Bars<Note>,
 }
 
-/** Solcito: rasgueo punteado en Sol mayor con aire de huayno. */
+/** Solcito: un huayno en Sol mayor que se fue a la pista. */
 const SOL = {
   // Bajo, y tres cuerdas agudas.
   chords: [[43, 59, 62, 67], [42, 57, 62, 66], [40, 59, 64, 67], [48, 60, 64, 67], [47, 59, 62, 67], [45, 57, 60, 64], [48, 60, 64, 67], [43, 59, 62, 67]],
-  /** Segundo bajo del compás: siempre otra nota del acorde. */
-  low: [50, 45, 47, 43, 50, 40, 50, 50],
   tune: [
     [[0, 74, 2], [2, 76, 1], [3, 74, 1], [4, 71, 4], [8, 74, 2], [10, 76, 2], [12, 79, 4]],
     [[0, 78, 2], [2, 76, 2], [4, 74, 3], [7, 71, 1], [8, 69, 6]],
@@ -270,7 +245,7 @@ const SOL = {
   ] as Bars<Note>,
 }
 
-/** Plaza: Re mayor, una figura de marimba 3-3-2 que no cambia y un piano que ordena encima. */
+/** Plaza: una figura de marimba 3-3-2 que no cambia y un piano encima. Escrita en Re; suena un tono abajo para mezclar con las demás. */
 const PLAZA = {
   figure: [[62, 66, 69, 74], [62, 66, 69, 76], [62, 66, 71, 74], [61, 66, 71, 74], [62, 67, 71, 74], [62, 66, 71, 74], [59, 64, 67, 74], [62, 64, 69, 74]],
   roots: [38, 38, 47, 47, 43, 43, 40, 45],
@@ -302,262 +277,264 @@ const ROD = {
   ] as Bars<Note>,
 }
 
+/** Toda la web es un solo set: mismo tempo y mismo compás en cada escritorio. */
+const BPM = 126
+/** Vueltas de ocho compases: groove, subida, drop y segundo drop. */
+type Part = 'groove' | 'subida' | 'drop' | 'drop2'
+const PARTS: readonly Part[] = ['groove', 'subida', 'drop', 'drop2']
+
+/** Lo que cada pieza le pone encima a la batería común. */
+interface Track {
+  chords: readonly (readonly number[])[]
+  roots: readonly number[]
+  /** [paso, intervalo sobre la tónica, largo] */
+  bass: readonly Note[]
+  tone: 'electro' | 'redondo'
+  /** De 0 a 1: brillo y saturación del bajo. */
+  grit?: number
+  bassLevel?: number
+  drums?: 'club' | 'suave'
+  /** Prepara los canales de la melodía. `s` ya viene con el sidechain puesto. */
+  play(s: Stage, send: AudioNode): (m: Moment, part: Part, chord: readonly number[]) => void
+}
+
+function club(s: Stage, t: Track) {
+  // Todo menos la batería pasa por aquí y se agacha con cada bombo.
+  const duck = s.bed.gain(1, s.dry), duckRoom = s.bed.gain(1, s.room)
+  const pumped: Stage = { ...s, dry: duck, room: duckRoom }
+  const grit = t.grit ?? 0.5, soft = t.drums === 'suave'
+  const beat = channel(s, soft ? 0.44 : 0.56, { room: 0 })
+  const tops = channel(s, soft ? 1.5 : 2.1, { room: 0.1 })
+  const claps = channel(s, soft ? 0.7 : 1.15, { room: 0.35 })
+  const pads = channel(pumped, 0.075, { room: 0.4 })
+  const noises = channel(s, 0.6, { room: 0.35 })
+  const low = channel(pumped, (t.bassLevel ?? 1) * (t.tone === 'electro' ? 0.4 : 0.5), { room: 0 })
+  const bass = t.tone === 'electro' ? s.bed.add(new WaveShaperNode(s.ctx, { curve: driveCurve(1 + grit * 3) }), low) : low
+  const send = echo(pumped, 45 / BPM, 0.36, 0.35, 3000)
+  const voice = t.play(pumped, send)
+
+  // Arranca a mitad de la subida: a los ocho segundos ya cayó el drop.
+  score(s, { bpm: BPM, family: 'set', from: 12 * 16 }, (m) => {
+    const { at, step, bar } = m
+    const part = PARTS[m.round % 4]!, up = part === 'subida', drop = part === 'drop' || part === 'drop2'
+    const chord = t.chords[bar]!
+    const beatOn = !up || bar < 4
+    // El último tiempo antes del drop queda casi en silencio.
+    const gap = up && bar === 7 && step >= 12
+    const fill = drop && bar === 7 && step >= 12
+
+    if (step % 4 === 0) {
+      if (beatOn) {
+        KIT.kick(s.ctx, beat, at, 0.62)
+        for (const g of [duck.gain, duckRoom.gain]) { g.setTargetAtTime(soft ? 0.45 : 0.22, at, 0.005); g.setTargetAtTime(1, at + 0.07, 0.085) }
+      }
+      if (beatOn && step % 8 === 4 && (part !== 'groove' || m.bar >= 4)) KIT.clap(s.ctx, claps, at, 0.4)
+    }
+    if (!up || bar < 6) {
+      if (step % 4 === 2) KIT.open(s.ctx, tops, at, drop ? 0.24 : 0.17)
+      else KIT.hat(s.ctx, tops, at, human(step % 2 ? 0.07 : 0.11, 0.2))
+      if (step % 2) KIT.shaker(s.ctx, tops, at, human(0.14, 0.25))
+    }
+    if (part === 'drop2' && step % 4 === 0) KIT.ride(s.ctx, tops, at, 0.12)
+    if (drop && bar === 0 && step === 0) KIT.crash(s.ctx, noises, at, 0.5)
+    if (fill) KIT.snare(s.ctx, claps, at, 0.2 + (step - 12) * 0.08)
+    if (up) {
+      if (bar === 0 && step === 0) pad(s.ctx, pads, at, chord, m.s * 15.5, 1, 1600)
+      else if (step === 0) pad(s.ctx, pads, at, chord, m.s * (bar === 7 ? 11 : 15.5), 1, 1600 + bar * 500, 0.3)
+      if (bar === 4 && step === 0) riser(s.ctx, noises, at, m.s * 60, 0.75)
+      // Redoble: negras, corcheas y semicorcheas.
+      const every = bar < 6 ? 4 : bar === 6 ? 2 : 1
+      if (bar >= 4 && !gap && step % every === 0) KIT.snare(s.ctx, claps, at, 0.12 + ((bar - 4) * 16 + step) * 0.0058)
+    } else if (step === 0 && !soft) pad(s.ctx, pads, at, chord, m.s * 15.5, drop ? 0.9 : 0.6, drop ? 2600 : 1400, 0.05)
+
+    if (beatOn && !fill) for (const [when, interval, length] of t.bass) {
+      if (when !== step) continue
+      const midi = t.roots[bar]! + interval
+      if (t.tone === 'electro') electroBass(s.ctx, bass, at, midi, length * m.s, 0.5, (drop ? 2300 : 900) * (0.7 + grit * 0.9) * (part === 'drop2' ? 1.35 : 1))
+      else roundBass(s.ctx, bass, at, midi, length * m.s, 0.42)
+    }
+    if (!gap) voice(m, part, chord)
+  })
+}
+
+/** Bajo a contratiempo: el hueco lo deja el bombo. */
+const OFF: readonly Note[] = [[2, 0, 1.7], [6, 0, 1.7], [10, 0, 1.7], [14, 0, 1.7]]
+/** Bajo que rueda en semicorcheas y salta la octava. */
+const ROLL: readonly Note[] = [[2, 0, 0.8], [3, 0, 0.8], [6, 0, 0.8], [7, 12, 0.8], [10, 0, 0.8], [11, 0, 0.8], [14, 12, 0.8], [15, 7, 0.8]]
+/** El riff de Ghostshell: aquí el bajo es la melodía. */
+const RIFF: readonly Note[] = [[0, 0, 1.4], [2, 0, 0.7], [3, 12, 0.7], [5, 0, 0.7], [6, 3, 1.5], [8, 0, 0.8], [10, 10, 0.8], [11, 12, 0.8], [13, 7, 0.7], [14, 5, 1.6]]
+const FUNK: readonly Note[] = [[0, 0, 1.2], [3, 12, 0.7], [6, 0, 1.3], [8, 0, 0.8], [10, 12, 0.7], [11, 10, 0.7], [14, 7, 1.4]]
+/** Ritmo de los acordes en el drop. */
+const CHOP = [0, 3, 6, 8, 11, 14]
+
 const scenes: Record<AmbienceId, (s: Stage) => void> = {
-  /** Downtempo nocturno, 84 BPM: colchón analógico, bajo redondo y el tema con eco. */
-  inicio(s) {
-    const send = echo(s, 45 / 84, 0.38, 0.4)
-    const pads = channel(s, 0.038, { room: 0.35 })
-    const bass = channel(s, 0.4, { room: 0 })
-    const drums = channel(s, 0.8, { room: 0.18 })
-    const arps = channel(s, 0.18, { room: 0.35, pan: -0.25, send })
-    const tune = channel(s, 0.14, { room: 0.4, pan: 0.1, send })
-    score(s, NIGHT_SONG, (m) => {
-      const r = m.round % 4
-      const { at, step, bar } = m
-      const chord = NIGHT.chords[bar]
-      if (step === 0) pad(s.ctx, pads, at, chord, m.s * 15.5, 1, 1900 + 500 * (r % 2))
-      nightBass(s, bass, m)
-      // El arpegio descansa mientras el tema se estrena y vuelve para llenarlo.
-      if (step % 2 === 0 && (r === 1 || r === 3 || step >= 8)) {
-        synthPluck(s.ctx, arps, at, chord[[0, 1, 2, 3, 2, 1, 3, 2][step / 2]] + 12, human(0.8), 2800 + 300 * bar)
+  /** El himno: el tema de la web sobre acordes cortados. */
+  inicio: (s) => club(s, {
+    chords: NIGHT.chords, roots: NIGHT.roots.map((n) => n - 12 < 28 ? n : n - 12), bass: ROLL, tone: 'electro', grit: 0.5,
+    play(s, send) {
+      const saws = channel(s, 0.125, { room: 0.25 }), tune = channel(s, 0.315, { room: 0.35, send }), arps = channel(s, 0.23, { room: 0.3, pan: -0.3, send })
+      return (m, part, chord) => {
+        const { at, step, bar } = m
+        if (part === 'groove' && step % 2 === 0) synthPluck(s.ctx, arps, at, chord[[0, 2, 1, 3, 2, 1, 3, 2][step / 2]!]! + 12, human(0.8), 900 + 320 * bar, 0.25)
+        if (part.startsWith('drop') && CHOP.includes(step)) superSaw(s.ctx, saws, at, chord, m.s * 1.5, 1, part === 'drop' ? 4200 : 6500)
+        if (part === 'subida' || part === 'drop2') line(m, THEME, (midi, hold, t) => {
+          lead(s.ctx, tune, t, midi, hold, part === 'subida' ? 0.8 : 1, 1500 + (part === 'subida' ? bar * 500 : 4500))
+          if (part === 'drop2') lead(s.ctx, tune, t, midi + 12, hold, 0.4, 7000)
+        })
       }
-      if (r !== 1) line(m, THEME, (midi, hold, t) => lead(s.ctx, tune, t, midi - (r === 3 ? 12 : 0), hold, 1, 4000))
-      if (m.round && r !== 0) {
-        if (step === 0 || (step === 10 && bar % 2)) KIT.kick(s.ctx, drums, at, 0.50)
-        if (step === 8) KIT.snare(s.ctx, drums, at, 0.64)
-        if (step % 4 === 2) KIT.hat(s.ctx, drums, at, human(0.24, 0.25))
-      }
-    })
-  },
+    },
+  }),
 
-  /** La misma noche, más cerca: el tema pasa al piano eléctrico y entra una batería de escobillas. */
-  perfil(s) {
-    const send = echo(s, 45 / 84, 0.32, 0.4)
-    const pads = channel(s, 0.025, { room: 0.35 })
-    const bass = channel(s, 0.4, { room: 0 })
-    const drums = channel(s, 0.7, { room: 0.18 })
-    const keys = channel(s, 0.11, { room: 0.25, pan: -0.15, cut: 5500 })
-    const tune = channel(s, 0.24, { room: 0.35, pan: 0.15, cut: 6500, send })
-    s.warm('epiano', 57, 79)
-    score(s, { ...NIGHT_SONG, swing: 0.1 }, (m) => {
-      const r = m.round % 3
-      const { at, step, bar } = m
-      const chord = NIGHT.chords[bar]
-      if (step === 0) pad(s.ctx, pads, at, chord, m.s * 15.5, 1, 1500)
-      if (step === 0) strum(s, keys, at, 'epiano', chord, 0.8, m.s * 6)
-      if (step === 10) strum(s, keys, at, 'epiano', chord.slice(1), 0.5, m.s * 4)
-      nightBass(s, bass, m)
-      if (r !== 1) line(m, THEME, (midi, hold, t) => note(s.ctx, tune, t, 'epiano', midi, human(0.85), hold, 0.4))
-      else if (step % 4 === 2) note(s.ctx, tune, at, 'vibes', chord[[1, 3, 2, 3][(step - 2) / 4]] + 12, human(0.5), 0.8)
-      if (step === 0 || step === 10) KIT.kick(s.ctx, drums, at, step ? 0.32 : 0.47)
-      if (step === 4 || step === 12) KIT.brush(s.ctx, drums, at + 0.008, human(0.48))
-      if (step % 2 === 0) KIT.shaker(s.ctx, drums, at, human(step % 4 ? 0.4 : 0.22, 0.2))
-    })
-  },
-
-  /** Lo-fi de estudio, 80 BPM con swing. */
-  aula(s) {
-    const keys = s.bed.gain(1, channel(s, 0.14, { room: 0.22, cut: 5000 }))
-    // Trémolo leve del piano eléctrico.
-    s.bed.lfo(4.2, 0.12, keys.gain, s.start)
-    const bass = channel(s, 0.4, { room: 0 })
-    const drums = channel(s, 0.7, { room: 0.12, cut: 11000 })
-    const tune = channel(s, 0.4, { room: 0.35, pan: 0.18, cut: 5500, send: echo(s, 45 / 80, 0.3, 0.3, 1500) })
-    s.bed.buffer(vinyl(), s.bed.filter('lowpass', 5000, 0.5, s.bed.gain(0.022, s.dry)), s.start)
-    s.warm('epiano', 54, 69)
-    s.warm('jazz', 66, 78)
-    score(s, { bpm: 80, swing: 0.24 }, (m) => {
-      // 0 estreno · 1 respuesta · 2 tema con vibráfono · 3 respiro sin batería · 4 vuelve
-      const r = m.round % 5
-      const { at, step, bar } = m
-      const chord = AULA.chords[bar]
-      const quiet = r === 3
-      if (quiet) {
-        if (step % 2 === 0 && step < 14) note(s.ctx, keys, at, 'epiano', chord[[0, 2, 1, 3, 2, 1, 3][step / 2]], human(1), 1.4, 0.5)
-      } else {
-        if (step === 0) strum(s, keys, at, 'epiano', chord, 0.85, m.s * 6.5)
-        if (step === (bar % 2 ? 10 : 7)) strum(s, keys, at, 'epiano', chord, 0.55, m.s * (bar % 2 ? 4 : 2))
-        // El último compás cambia a mitad de camino: Do suspendido y luego con novena bemol.
-        if (step === 14 && bar === 7) strum(s, keys, at, 'epiano', [58, 61, 64, 67], 0.6, m.s * 2)
+  /** Deep house: piano eléctrico a contratiempo y el tema en vibráfono. */
+  perfil: (s) => club(s, {
+    chords: NIGHT.chords, roots: NIGHT.roots, bass: [[2, 0, 1.6], [5, 0, 0.8], [6, 12, 1.2], [10, 0, 1.6], [13, 7, 0.8], [14, 0, 1.4]], tone: 'redondo', drums: 'suave',
+    play(s, send) {
+      s.warm('epiano', 57, 72); s.warm('vibes', 69, 81)
+      const keys = channel(s, 0.323, { room: 0.25, pan: -0.1, cut: 6500, send }), tune = channel(s, 0.462, { room: 0.35, pan: 0.2, send })
+      return (m, part, chord) => {
+        if ([3, 6, 11, 14].includes(m.step)) strum(s, keys, m.at, 'epiano', chord, m.step === 6 ? 0.95 : 0.7, m.s * 1.6, 0.003)
+        if (part !== 'groove') line(m, THEME, (midi, hold, t) => note(s.ctx, tune, t, 'vibes', midi, human(0.7), hold, 0.4))
       }
-      if (!quiet || step === 0) line(m, AULA.bass, (midi, hold, t) => roundBass(s.ctx, bass, t, midi < 33 ? midi + 12 : midi, hold * 0.9, quiet ? 0.2 : 0.3))
-      if (r === 1 || r === 4) line(m, AULA.answer, (midi, hold, t) => note(s.ctx, tune, t, 'jazz', midi, human(0.8), hold))
-      else if (r !== 3) line(m, AULA.tune, (midi, hold, t) => note(s.ctx, tune, t + rand(0, 0.012), r ? 'vibes' : 'jazz', midi, human(r ? 0.5 : 0.85), hold, 0.3))
-      if (quiet) return
-      if (step === 0 || step === 10) KIT.kick(s.ctx, drums, at, human(0.50, 0.05))
-      if (step === 7 && bar % 2) KIT.kick(s.ctx, drums, at, 0.29)
-      if (step === 4 || step === 12) {
-        // La caja llega un pelo tarde: ahí está la pereza del lo-fi.
-        KIT.brush(s.ctx, drums, at + 0.014, human(0.67, 0.06))
-        if (r !== 1) KIT.rim(s.ctx, drums, at + 0.014, 0.12)
-      }
-      if (step === 15 && bar % 4 === 3) KIT.brush(s.ctx, drums, at, 0.26)
-      if (step % 2 === 0) KIT.hat(s.ctx, drums, at, human(step % 4 ? 0.28 : 0.18, 0.2))
-      else if ((step === 3 || step === 11) && r !== 0) KIT.hat(s.ctx, drums, at, human(0.12, 0.3))
-      if (step === 14 && bar % 2 && r > 1) KIT.open(s.ctx, drums, at, 0.13)
-    })
-  },
+    },
+  }),
 
-  /** Guitarra y charango, 92 BPM: mañana de mercado. */
-  solcito(s) {
-    const guitar = channel(s, 0.24, { room: 0.25, pan: -0.15, cut: 4000 })
-    const bass = channel(s, 0.24, { room: 0 })
-    const high = channel(s, 0.32, { room: 0.35, pan: 0.25, cut: 6000, send: echo(s, 45 / 92, 0.22, 0.2) })
-    const drums = channel(s, 0.65, { room: 0.2 })
-    s.warm('nylon', 42, 66)
-    s.warm('charango', 66, 80)
-    score(s, { bpm: 92, swing: 0.08 }, (m) => {
-      const r = m.round % 4
-      const { at, step, bar } = m
-      const [low, a, b, c] = bar === 6 && step >= 8 ? [50, 57, 62, 66] : SOL.chords[bar]
-      const strike = (midi: number, level: number, hold: number) => note(s.ctx, guitar, at + rand(0, 0.006), 'nylon', midi, human(level), hold * m.s, 0.3)
-      if (step === 0) strike(low, 1, 7)
-      if (step === 0) roundBass(s.ctx, bass, at, low, m.s * 6, 0.3)
-      if (step === 8) strike(SOL.low[bar], 0.85, 7)
-      const finger = [0, 0, a, 0, c, 0, b, a, 0, 0, a, 0, c, 0, b, 0][step]
-      if (finger) strike(finger, step === 4 || step === 12 ? 0.7 : 0.5, 6)
-      if (r !== 1) line(m, SOL.tune, (midi, hold, t) => {
-        note(s.ctx, high, t, 'charango', midi, human(0.9, 0.08), hold, 0.2)
-        // En la última vuelta se suma la voz de abajo en los apoyos.
-        if (r === 3 && hold > 0.4) note(s.ctx, high, t + 0.01, 'charango', midi - 12, 0.5, hold, 0.2)
-      })
-      if (!m.round) return
-      if (step === 0) KIT.bombo(s.ctx, drums, at, 0.6)
-      if ((step === 6 || step === 8) && r !== 1) KIT.bombo(s.ctx, drums, at, step === 6 ? 0.3 : 0.45)
-      if (step % 4 !== 1) KIT.shaker(s.ctx, drums, at, human(step % 4 === 0 ? 0.4 : 0.22, 0.2))
-    })
-  },
-
-  /** Marimba y piano con fieltro, 92 BPM. */
-  plaza(s) {
-    const wood = channel(s, 0.26, { room: 0.3, pan: -0.25 })
-    const keys = channel(s, 0.26, { room: 0.35, pan: 0.1, cut: 8000 })
-    const drums = channel(s, 0.75, { room: 0.15 })
-    s.warm('piano', 39, 78)
-    s.warm('marimba', 60, 75)
-    score(s, { bpm: 92 }, (m) => {
-      const r = m.round % 4
-      const { at, step, bar } = m
-      const place = [0, 3, 6, 8, 11, 14].indexOf(step)
-      if (place >= 0) note(s.ctx, wood, at, 'marimba', PLAZA.figure[bar][[0, 2, 1, 3, 2, 1][place]], human(place % 3 ? 0.65 : 0.9, 0.08), 0.7)
-      const root = PLAZA.roots[bar]
-      if (step === 0) {
-        note(s.ctx, keys, at, 'piano', root, 0.75, m.s * 15, 0.5)
-        note(s.ctx, keys, at + 0.01, 'piano', root + 12, 0.35, m.s * 15, 0.5)
+  /** Charango en la pista: huayno sobre bombo de club. */
+  solcito: (s) => club(s, {
+    chords: SOL.chords.map((c) => c.slice(1)), roots: [31, 38, 28, 36, 35, 33, 36, 31], bass: OFF, tone: 'electro', grit: 0.25,
+    play(s, send) {
+      s.warm('charango', 66, 82); s.warm('nylon', 57, 68)
+      const high = channel(s, 0.76, { room: 0.3, pan: 0.15, cut: 7500, send }), guitar = channel(s, 0.432, { room: 0.2, pan: -0.25 }), saws = channel(s, 0.112, { room: 0.25 })
+      const drums = channel(s, 0.6, { room: 0.2 })
+      return (m, part, chord) => {
+        const { at, step } = m
+        if ([0, 3, 4, 7, 8, 11, 12, 15].includes(step)) strum(s, guitar, at, 'nylon', chord, step % 4 ? 0.45 : 0.7, m.s * 1.2, 0.004)
+        if (step === 6 || step === 14) KIT.bombo(s.ctx, drums, at, 0.4)
+        if (part !== 'groove') line(m, SOL.tune, (midi, hold, t) => {
+          note(s.ctx, high, t, 'charango', midi, human(0.9, 0.08), hold, 0.2)
+          if (part === 'drop2') note(s.ctx, high, t + 0.008, 'charango', midi - 12, 0.5, hold, 0.2)
+        })
+        if (part.startsWith('drop') && step % 4 === 2) superSaw(s.ctx, saws, at, chord, m.s * 1.6, 1, 3800)
       }
-      if (step === 8) note(s.ctx, keys, at, 'piano', root + 7, 0.4, m.s * 8, 0.5)
-      if (r !== 2) line(m, PLAZA.tune, (midi, hold, t) => {
-        // Primero solo los compases impares; después, la frase entera.
-        if (r === 1 && bar % 4 === 3) return
-        note(s.ctx, keys, t, 'piano', midi, human(0.8, 0.08), hold, 0.5)
-        if (r === 3 && step === 0) note(s.ctx, keys, t + 0.012, 'piano', midi + 12, 0.25, hold, 0.5)
-      })
-      else if (step % 4 === 2) note(s.ctx, wood, at, 'marimba', PLAZA.figure[bar][3 - ((step - 2) / 4) % 4] + 12, human(0.4), 0.5)
-      if (!m.round) return
-      if (step === 0 || step === 8) KIT.kick(s.ctx, drums, at, 0.29)
-      if (step === 4 || step === 12) KIT.rim(s.ctx, drums, at, 0.12)
-      if (step % 2 === 0) KIT.shaker(s.ctx, drums, at, human(0.26, 0.2))
-    })
-  },
+    },
+  }),
 
-  /** La noche del inicio con pulso, 96 BPM: arpegio de semicorcheas que se abre y se cierra. */
-  rodfiles(s) {
-    const send = echo(s, 45 / 96, 0.35, 0.3)
-    const pads = channel(s, 0.033, { room: 0.35 })
-    const bass = channel(s, 0.2, { room: 0 })
-    const drums = channel(s, 0.6, { room: 0.12 })
-    const arps = channel(s, 0.17, { room: 0.22, pan: -0.2, send })
-    const tune = channel(s, 0.13, { room: 0.4, pan: 0.15, send })
-    score(s, { bpm: 96 }, (m) => {
-      const r = m.round % 4
-      const { at, step, bar } = m
-      const chord = ROD.chords[bar]
-      if (step === 0) pad(s.ctx, pads, at, chord, m.s * 15.5, 1, 1800)
-      const cell = [0, 2, 1, 3, 2, -1, 3, 1, 0, 2, 1, 3, -1, 2, 3, 2][step]
-      if (cell >= 0) synthPluck(s.ctx, arps, at, chord[cell] + (step >= 8 && cell === 0 ? 24 : 12), human(step % 4 ? 0.6 : 0.85, 0.08), 1500 + 1900 * Math.sin((Math.PI * (bar + step / 16)) / 8), 0.3)
-      const root = ROD.roots[bar]
-      const hit = [0, 3, 6, 8, 11, 14].indexOf(step)
-      if (hit >= 0) sawBass(s.ctx, bass, at, root + (step === 14 ? 12 : 0), m.s * 1.8, hit ? 0.7 : 0.9, 1100)
-      if (r === 0 || r === 2) line(m, ROD.tune, (midi, hold, t) => lead(s.ctx, tune, t, midi, hold, 1, 4000))
-      if (r === 3 && step % 8 === 4) stab(s.ctx, pads, at, chord, m.s, 1.2, 1600)
-      if (step === 0 || step === 8 || (step === 14 && bar % 2)) KIT.kick(s.ctx, drums, at, step === 14 ? 0.29 : 0.50)
-      if (step === 4 || step === 12) KIT.snare(s.ctx, drums, at, 0.58)
-      if (step % 4 === 2) KIT.hat(s.ctx, drums, at, human(0.32, 0.15))
-      else if (r && step % 2) KIT.hat(s.ctx, drums, at, human(0.12, 0.25))
-    })
-  },
+  /** French house: un acorde con séptimas detrás de un filtro que se abre. */
+  aula: (s) => club(s, {
+    chords: AULA.chords, roots: AULA.roots, bass: FUNK, tone: 'redondo',
+    play(s, send) {
+      s.warm('jazz', 66, 80)
+      const sweep = channel(s, 0.168, { room: 0.2, cut: 700 }) as BiquadFilterNode, tune = channel(s, 0.882, { room: 0.3, pan: 0.18, send })
+      return (m, part, chord) => {
+        const { at, step, bar } = m, turn = (bar + step / 16) / 8
+        const open = part === 'groove' ? 500 + 900 * turn : part === 'subida' ? 700 + 6500 * turn ** 2 : 3200 + 2600 * Math.sin(Math.PI * turn)
+        sweep.frequency.setTargetAtTime(open, at, 0.04)
+        if ([0, 2, 5, 7, 10, 13].includes(step)) superSaw(s.ctx, sweep, at, chord, m.s * 1.3, human(1, 0.08), 8000)
+        if (part !== 'groove') line(m, AULA.tune, (midi, hold, t) => note(s.ctx, tune, t, 'jazz', midi, human(0.85), hold))
+      }
+    },
+  }),
 
-  /** El mismo tema al piano, 72 BPM: aquí sí termina en Do. */
-  contacto(s) {
-    const chords = [...NIGHT.chords.slice(0, 6), [55, 60, 64, 69], [60, 62, 64, 67]]
-    const roots = [...NIGHT.roots.slice(0, 6), 48, 36]
-    const ending: Bars<Note> = [...THEME.slice(0, 5), [[2, 79, 4], [6, 74, 4], [10, 76, 2], [12, 74, 4]], [[0, 72, 14]], [[4, 67, 2], [6, 72, 2], [8, 76, 8]]]
-    const pads = channel(s, 0.035, { room: 0.35 })
-    const bass = channel(s, 0.33, { room: 0 })
-    const keys = channel(s, 0.3, { room: 0.35, pan: 0.05, cut: 8000 })
-    const drums = channel(s, 0.7, { room: 0.2 })
-    const strings = channel(s, 0.28, { room: 0.4, pan: -0.25, cut: 7000 })
-    s.warm('piano', 57, 78)
-    score(s, { bpm: 72, swing: 0.06 }, (m) => {
-      const r = m.round % 3
-      const { at, step, bar } = m
-      const chord = chords[bar]
-      if (step === 0) {
-        pad(s.ctx, pads, at, chord, m.s * 15.5, 1, 1500, 0.9)
-        roundBass(s.ctx, bass, at, roots[bar], m.s * 13, 0.3)
-        strum(s, keys, at, 'piano', chord, 0.3, m.s * 14, 0.02)
+  /** Complextro de consola: arpegios cuadrados que suben de liga. */
+  kchimbos: (s) => club(s, {
+    chords: [[60, 64, 67, 72], [60, 64, 67, 72], [57, 60, 64, 69], [57, 60, 64, 69], [53, 57, 60, 65], [53, 57, 60, 65], [55, 59, 62, 67], [55, 59, 62, 67]], roots: [36, 36, 33, 33, 29, 29, 31, 31], bass: ROLL, tone: 'electro', grit: 0.7,
+    play(s, send) {
+      const chip = channel(s, 0.156, { room: 0.15, pan: 0.2, send }), saws = channel(s, 0.112, { room: 0.2 })
+      const beep = (at: number, midi: number, level: number, length: number) => stab(s.ctx, chip, at, [midi], length, level, 6000, 'square')
+      return (m, part, chord) => {
+        const { at, step, bar } = m
+        const order = [0, 1, 2, 3, 2, 1, 3, 2]
+        if (part !== 'groove' || step % 2 === 0) beep(at, chord[order[(step + (bar % 2) * 3) % 8]!]! + (step >= 8 && part !== 'groove' ? 24 : 12), human(step % 4 ? 0.6 : 1), m.s * 0.6)
+        if (part.startsWith('drop') && [0, 3, 6, 10, 12].includes(step)) superSaw(s.ctx, saws, at, chord, m.s * 1.2, 1, 5200)
+        if (part === 'drop2' && bar % 2 && step >= 8 && step % 2 === 0) beep(at, [84, 81, 79, 76][(step - 8) / 2]!, 1.1, m.s * 1.4)
       }
-      if (r !== 2) line(m, ending, (midi, hold, t) => note(s.ctx, keys, t, 'piano', midi, human(0.8, 0.08), hold, 0.6))
-      if (r && step % 2 === 0) note(s.ctx, strings, at, 'nylon', chord[[0, 1, 2, 3, 2, 1, 2, 1][step / 2]] + (step === 6 ? 12 : 0), human(step ? 0.6 : 0.8), 1, 0.4)
-      if (r) {
-        if (step === 0) KIT.kick(s.ctx, drums, at, 0.36)
-        if (step === 8) KIT.brush(s.ctx, drums, at, 0.48)
-        if (step % 4 === 2) KIT.shaker(s.ctx, drums, at, human(0.3, 0.2))
+    },
+  }),
+
+  /** Tropical: la marimba lleva la figura y el piano canta en el drop. */
+  plaza: (s) => club(s, {
+    chords: PLAZA.figure.map((c) => c.map((n) => n - 2)), roots: PLAZA.roots.map((n) => n - 2), bass: [[0, 0, 2.4], [3, 0, 1.6], [6, 0, 1.6], [8, 0, 2.4], [11, 0, 1.6], [14, 7, 1.6]], tone: 'redondo',
+    play(s, send) {
+      s.warm('marimba', 57, 75); s.warm('piano', 66, 78)
+      const wood = channel(s, 0.646, { room: 0.25, pan: -0.2, send }), keys = channel(s, 0.608, { room: 0.35, pan: 0.1 }), saws = channel(s, 0.088, { room: 0.3 })
+      return (m, part, chord) => {
+        const { at, step } = m, place = CHOP.indexOf(step)
+        if (place >= 0) {
+          note(s.ctx, wood, at, 'marimba', chord[[0, 2, 1, 3, 2, 1][place]!]! + (part === 'drop2' && place % 2 ? 12 : 0), human(place % 3 ? 0.7 : 1, 0.08), 0.6)
+          if (part.startsWith('drop')) superSaw(s.ctx, saws, at, chord, m.s * 1.4, 1, 3000)
+        }
+        if (part !== 'groove') line(m, PLAZA.tune, (midi, hold, t) => {
+          note(s.ctx, keys, t, 'piano', midi - 2, human(0.85, 0.08), hold, 0.4)
+          if (part === 'drop2') note(s.ctx, keys, t, 'piano', midi + 10, 0.4, hold, 0.4)
+        })
       }
-    })
-  },
+    },
+  }),
+
+  /** La más dura: el bajo saturado es la melodía y los acordes le contestan. */
+  ghostshell: (s) => club(s, {
+    chords: ROD.chords, roots: [33, 33, 33, 33, 29, 29, 31, 28], bass: RIFF, tone: 'electro', grit: 1, bassLevel: 1.1,
+    play(s, send) {
+      const saws = channel(s, 0.138, { room: 0.2, send }), arps = channel(s, 0.299, { room: 0.25, pan: -0.25, send }), tune = channel(s, 0.273, { room: 0.35, pan: 0.1, send })
+      return (m, part, chord) => {
+        const { at, step, bar } = m
+        if (part === 'subida') {
+          const cell = [0, 2, 1, 3][step % 4]!
+          synthPluck(s.ctx, arps, at, chord[cell]! + 12, human(step % 4 ? 0.6 : 0.9, 0.08), 700 + 560 * bar, 0.22)
+          line(m, ROD.tune, (midi, hold, t) => lead(s.ctx, tune, t, midi, hold, 1, 1800 + 500 * bar))
+        }
+        if (part.startsWith('drop') && bar % 2 && [4, 7, 10, 12].includes(step)) superSaw(s.ctx, saws, at, chord.map((n) => n + 12), m.s * 0.9, 1, 7000)
+        if (part === 'drop2') line(m, ROD.tune, (midi, hold, t) => lead(s.ctx, tune, t, midi + 12, hold, 0.7, 6000))
+      }
+    },
+  }),
+
+  /** El cierre: las mismas notas del inicio, al piano, y aquí sí llegan a Do. */
+  contacto: (s) => club(s, {
+    chords: [...NIGHT.chords.slice(0, 6), [55, 60, 64, 69], [60, 62, 64, 67]], roots: [29, 31, 28, 33, 29, 31, 36, 36], bass: OFF, tone: 'electro', grit: 0.3,
+    play(s, send) {
+      const ending: Bars<Note> = [...THEME.slice(0, 5), [[2, 79, 4], [6, 74, 4], [10, 76, 2], [12, 74, 4]], [[0, 72, 14]], [[4, 67, 2], [6, 72, 2], [8, 76, 4]]]
+      s.warm('piano', 57, 80)
+      const keys = channel(s, 0.57, { room: 0.35, cut: 9000 }), tune = channel(s, 0.714, { room: 0.35, pan: 0.1, send }), saws = channel(s, 0.112, { room: 0.35 })
+      return (m, part, chord) => {
+        const { at, step } = m
+        if ([0, 3, 6, 10, 13].includes(step)) strum(s, keys, at, 'piano', chord, part === 'groove' ? 0.45 : 0.65, m.s * 2, 0.002)
+        if (part !== 'groove') line(m, ending, (midi, hold, t) => note(s.ctx, tune, t, 'piano', midi, human(0.9, 0.08), hold, 0.5))
+        if (part.startsWith('drop') && CHOP.includes(step)) superSaw(s.ctx, saws, at, chord, m.s * 1.8, 1, part === 'drop2' ? 6000 : 3800)
+      }
+    },
+  }),
 
   /** Los platos ponen la música; aquí solo la aguja sobre el disco. */
   dj(s) {
     s.bed.buffer(vinyl(), s.bed.filter('lowpass', 6000, 0.5, s.bed.gain(0.05, s.dry)), s.start)
   },
 
-  kchimbos(s) {
-    const chords = [[60, 64, 67, 72], [57, 64, 69, 72], [65, 69, 72, 77], [55, 62, 67, 74]]
-    const shape = [0, 2, 1, 3, 2, 1]
-    let n = 0
-    s.every(0.2, (at) => {
-      const chord = chords[Math.floor(n / 12) % chords.length]
-      const step = n % 12
-      if (step === 0) kalimba(s, at, chord[0] - 12, 0.075, 0)
-      if (step === 0 || Math.random() > 0.3) {
-        const up = Math.random() < 0.12 ? 12 : 0
-        kalimba(s, at, chord[shape[step % 6]] + up, rand(0.04, 0.065), Math.sin(n * 0.9) * 0.45)
-      }
-      n++
-      return 0.27
-    })
-    s.bed.buffer(noise('pink'), s.bed.filter('lowpass', 500, 0.5, s.bed.gain(0.025, s.dry)), s.start)
-  },
-
+  /** House orgánico: congas y kalimba, con la selva detrás. */
   reverde(s) {
-    // Agua: un fondo grave y otro que burbujea más rápido.
-    wind(s, 520, 0.16, 0.13, -0.4)
-    const water = s.bed.gain(0.06, s.bed.pan(-0.3, s.dry))
-    const f = s.bed.filter('bandpass', 1300, 1.6, water)
-    s.bed.lfo(1.7, 320, f.frequency, s.start)
-    s.bed.lfo(2.9, 210, f.frequency, s.start)
-    s.bed.buffer(noise('pink'), f, s.start)
-    insects(s, 4300, 0.09, 23, 0.55)
-    insects(s, 3500, 0.06, 13, -0.6)
+    wind(s, 520, 0.05, 0.13, -0.4)
+    insects(s, 4300, 0.03, 23, 0.55)
     s.every(1.5, (at) => { bird(s, at); return rand(3, 8) })
-    s.every(0.6, (at) => { drop(s, at, rand(0.02, 0.05)); return rand(0.3, 1.8) })
+    s.every(0.6, (at) => { drop(s, at, rand(0.02, 0.05)); return rand(0.6, 2.4) })
+    club(s, {
+      chords: [[57, 60, 64, 67], [57, 60, 64, 67], [53, 57, 60, 64], [53, 57, 60, 64], [60, 64, 67, 71], [60, 64, 67, 71], [55, 59, 62, 69], [55, 59, 62, 69]], roots: [33, 33, 41, 41, 36, 36, 43, 43], bass: [[2, 0, 1.4], [6, 0, 1.4], [9, 0, 0.8], [10, 7, 1.4], [14, 12, 1.4]], tone: 'redondo', drums: 'suave',
+      play(s, send) {
+        const drums = channel(s, 0.85, { room: 0.25 }), thumbs = channel(s, 4.08, { room: 0.3, send })
+        return (m, part, chord) => {
+          const { at, step, bar } = m
+          if ([3, 6, 11].includes(step)) KIT.low(s.ctx, drums, at, human(0.4))
+          if ([4, 7, 14, 15].includes(step)) KIT.high(s.ctx, drums, at, human(0.28))
+          if (step % 8 === 4) KIT.rim(s.ctx, drums, at, 0.14)
+          const cell = [0, -1, 2, 1, -1, 3, -1, 2, 0, -1, 3, -1, 1, 2, -1, 3][step]!
+          if (cell >= 0 && (part !== 'groove' || step < 8)) kalimba({ ...s, dry: thumbs }, at, chord[cell]! + (part === 'drop2' && bar % 2 ? 24 : 12), human(0.06), Math.sin(step) * 0.4)
+        }
+      },
+    })
   },
 }
 
 /** Iguala el volumen percibido entre ambientes (medido, no a ojo). */
 const TRIM: Record<AmbienceId, number> = {
-  inicio: 0.68, perfil: 0.68, solcito: 1.12, aula: 0.74, kchimbos: 4.2, dj: 0.7, plaza: 0.84, reverde: 2.8, rodfiles: 0.66, contacto: 0.84,
+  inicio: 0.5, perfil: 0.53, solcito: 0.54, aula: 0.59, kchimbos: 0.51, dj: 0.7, plaza: 0.5, reverde: 0.68, ghostshell: 0.48, contacto: 0.44,
 }
 
 export function createAmbience(ctx: BaseAudioContext, bus: Bus, id: AmbienceId, start: number): Ambience {

@@ -9,7 +9,7 @@ export type Sfx =
   | 'thud' // golpe físico (clavar la sonda)
   | 'beep' // pitido del dispositivo
 
-export type AmbienceId = 'inicio' | 'perfil' | 'solcito' | 'aula' | 'kchimbos' | 'dj' | 'plaza' | 'reverde' | 'rodfiles' | 'contacto'
+export type AmbienceId = 'inicio' | 'perfil' | 'solcito' | 'aula' | 'kchimbos' | 'dj' | 'plaza' | 'reverde' | 'ghostshell' | 'contacto'
 
 /** Los cuatro carriles de cada canción sintetizada. */
 export type Lane = 'drums' | 'bass' | 'melody' | 'voice'
