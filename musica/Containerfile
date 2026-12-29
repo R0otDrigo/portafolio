@@ -1,0 +1,2 @@
+FROM docker.io/library/debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends supercollider-server supercollider-language sc3-plugins-server sc3-plugins-language python3-numpy python3-scipy python3-soundfile ffmpeg procps ca-certificates && rm -rf /var/lib/apt/lists/*

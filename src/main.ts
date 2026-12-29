@@ -68,7 +68,7 @@ function start(): void {
     if (sound.enabled) sound.play('open')
     button.setAttribute('aria-pressed', String(sound.enabled))
     island.classList.toggle('playing', sound.enabled)
-    if (sound.enabled) announce(t('Música encendida', 'Music on'), desktop.active === 'dj' ? t('Aquí mezclas tú', 'You mix this one') : 'Electro house, 126 BPM')
+    if (sound.enabled) announce(t('Música encendida', 'Music on'), desktop.active === 'dj' ? t('Aquí mezclas tú', 'You mix this one') : 'House, 120 BPM')
     return sound.enabled
   }
   button.addEventListener('click', () => void toggleSound())

@@ -20,8 +20,8 @@ const GREEN = '#41e07f', SKY = '#45d3ee', CORAL = '#ff7565', RED = '#e3122d'
 const BARS = 16
 const BRIDGE_IN = 4
 const BRIDGE_OUT = 12
-const BPM_A = 96
-const BPM_B = 104
+const BPM_A = 118
+const BPM_B = 122
 const PLANS = 600
 
 /** De atrás hacia adelante: las cintas altas al fondo para que no tapen a las bajas. */
@@ -45,8 +45,8 @@ const vivid = (hex: string, power = 1.06) => {
 
 const bpmAt = (bar: number) => lerp(BPM_A, BPM_B, smoothstep(bar, BRIDGE_IN, BRIDGE_OUT))
 
-/** Ancho de un compás en el mundo. El cambio real es de 8 %; se exagera (al cubo) para que se note. */
-const barWidth = (bar: number) => 2 * (BPM_A / bpmAt(bar)) ** 3
+/** Ancho de un compás en el mundo. El cambio real es de 3 %; se exagera para que se note. */
+const barWidth = (bar: number) => 2 * (BPM_A / bpmAt(bar)) ** 7
 const STEPS = 16
 const xTable = (() => {
   const table = [0]

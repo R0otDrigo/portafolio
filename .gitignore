@@ -10,3 +10,6 @@ dist/
 docs/
 .claude/
 graphify-out/
+
+# Muestras y mezclas de la música
+musica/taller/

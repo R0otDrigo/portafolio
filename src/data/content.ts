@@ -233,7 +233,7 @@ export const projects: Project[] = [
     sceneAlt: 'Dos canciones dibujadas como cuatro cintas de barras cada una. Al avanzar, los instrumentos de la segunda reemplazan a los de la primera.',
     controls: [{ id: 'remix', label: 'Otra mezcla' }],
     readouts: [
-      { id: 'bpm', label: 'Tempo', initial: '96 BPM' },
+      { id: 'bpm', label: 'Tempo', initial: '118 BPM' },
       { id: 'plan', label: 'Plan elegido', initial: '1 de 600' },
     ],
     scheme: {

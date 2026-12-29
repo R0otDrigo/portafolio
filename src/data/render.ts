@@ -112,7 +112,7 @@ export function renderPage(lang: Lang): string {
       <p class="lead">${t('¿Tienes un proyecto en mente o te falta alguien en tu equipo de CTF?', 'Got a project in mind, or is your CTF team one person short?')}</p>
       <p class="links"><a class="button primary" href="mailto:${esc(person.email)}">${esc(person.email)}</a>${ext(person.linkedin, 'LinkedIn')}${ext(person.github, 'GitHub')}</p>`)}
     ${win('term', t('esta-web', 'this-site'), `
-      <p>${t('Está hecha con TypeScript, Three.js y Web Audio, sin plantilla. El paisaje es el Misti con una ciudad de sillar. La música es electro house a 126 BPM y la toca tu navegador, nota por nota.', 'Built with TypeScript, Three.js and Web Audio, no template. The landscape is Misti, the volcano above Arequipa, with a city of white volcanic stone. The music is electro house at 126 BPM, played by your browser note by note.')}</p>
+      <p>${t('Está hecha con TypeScript, Three.js y Web Audio, sin plantilla. El paisaje es el Misti con una ciudad de sillar. La música es house a 120 BPM, compuesta para cada escritorio con piano, cuerdas, marimba y otros instrumentos grabados.', 'Built with TypeScript, Three.js and Web Audio, no template. The landscape is Misti, the volcano above Arequipa, with a city of white volcanic stone. The music is house at 120 BPM, written for each workspace with recorded piano, strings, marimba and other instruments.')}</p>
       <p class="links"><a class="button" href="#inicio">${t('Volver al inicio', 'Back to home')}</a></p>`)}
   </section>
 </main>`

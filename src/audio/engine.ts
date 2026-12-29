@@ -1,47 +1,36 @@
-import { createAmbience, type Ambience } from './ambience'
-import { BeatClock, DeckRun, clampBpm, type Deck } from './decks'
-import { clamp, glide } from './kit'
-import { createMaster, type Master } from './master'
-import { playSfx, type SfxVoice } from './sfx'
+import { BeatClock, DeckRun, Effects, Music, clampBpm, deckShelf, type Deck } from './player'
 import type { AmbienceId, Lane, Sfx, Sound } from './types'
 
-const TICK = 40 // ms entre revisiones
-const AHEAD = 0.18 // s que se programan por adelantado: aguanta tirones de la escena 3D
 const MAX_SFX = 10
-/** Segundos que tarda en irse un ambiente y en llegar el siguiente. */
-const LEAVE = 1.2
-const ARRIVE = 0.8
 const PREFERENCE = 'sonido'
+/** Volumen de cada parte. Las pistas vienen a -14 LUFS: aquí quedan de fondo. */
+const LEVEL = { music: 0.5, decks: 0.5, sfx: 0.5 }
+
+interface Master {
+  music: Music
+  effects: Effects
+  decks: GainNode
+  shelf: ReturnType<typeof deckShelf>
+  /** Encendido general, de 0 a 1. */
+  fade: GainNode
+  analyser: AnalyserNode
+}
 
 let ctx: AudioContext | null = null
 let master: Master | null = null
 let enabled = false
 /** Cada orden de encender, apagar u ocultar anula lo que quedara pendiente de la anterior. */
 let order = 0
-let timer = 0
+/** El audio está en marcha: encendido y con la pestaña a la vista. */
+let live = false
 
+const glide = (param: AudioParam, to: number, at: number, seconds: number) => { param.setTargetAtTime(to, at, seconds / 4) }
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
-// ---------- Ambientes ----------
+// ---------- Música ----------
 
 let currentAmbience: AmbienceId | null = null
-const ambiences = new Map<AmbienceId, { run: Ambience; dies: number }>()
-
-function applyAmbience() {
-  if (!enabled || !ctx || !master || !timer || !currentAmbience) return
-  const now = ctx.currentTime
-  for (const [id, a] of ambiences) {
-    if (id === currentAmbience || a.dies < Infinity) continue
-    a.run.fade(0, now, LEAVE)
-    a.dies = now + LEAVE * 1.7
-  }
-  let a = ambiences.get(currentAmbience)
-  if (a && a.dies === Infinity) return
-  // Si todavía se estaba yendo, vuelve la misma en lugar de crear otra.
-  if (!a) ambiences.set(currentAmbience, (a = { run: createAmbience(ctx, master.ambience, currentAmbience, now), dies: Infinity }))
-  a.dies = Infinity
-  a.run.fade(1, now, ARRIVE)
-}
+const applyAmbience = () => { if (enabled && live && master) void master.music.play(currentAmbience) }
 
 // ---------- Platos ----------
 
@@ -53,8 +42,6 @@ const lanes: Record<Deck, Record<Lane, number>> = {
 let playing = false
 let frozenBeat = 0
 let run: DeckRun | null = null
-let nextStep = 0
-let lastStepTime = 0
 /** true mientras el beat se cuenta con el reloj del audio; si no, con el de la página. */
 let onAudioClock = false
 
@@ -62,18 +49,13 @@ const clockTime = () => (onAudioClock && ctx ? ctx.currentTime : performance.now
 const beatNow = () => (playing ? Math.max(0, clock.beatAt(clockTime())) : frozenBeat)
 
 function dropRun() {
-  if (!run || !ctx) return
-  const old = run
+  run?.stop()
   run = null
-  old.stop(ctx.currentTime)
-  setTimeout(() => old.free(), 250)
 }
 
 function startRun() {
   if (!ctx || !master || !playing || !onAudioClock || run) return
-  run = new DeckRun(ctx, master.decks, lanes, clock.bpm)
-  nextStep = Math.max(0, Math.ceil(clock.beatAt(ctx.currentTime) * 4))
-  lastStepTime = 0
+  run = new DeckRun(ctx, master.decks, lanes, clock, master.shelf)
 }
 
 function moveClock(toAudio: boolean) {
@@ -85,59 +67,23 @@ function moveClock(toAudio: boolean) {
   startRun()
 }
 
-function scheduleDecks(now: number) {
-  if (!run) return
-  run.warm()
-  for (;;) {
-    const step = 15 / clock.bpm
-    const at = clock.timeOf(nextStep / 4)
-    if (at >= now + AHEAD) return
-    // Los pasos ya perdidos se saltan; el beat sigue siendo el del reloj.
-    if (at > now - 0.03) {
-      lastStepTime = Math.max(at, now, lastStepTime + step * 0.4)
-      run.step(nextStep, lastStepTime, step)
-    }
-    nextStep++
-  }
-}
-
 // ---------- Efectos ----------
 
-const active: SfxVoice[] = []
+let voices = 0
 const lastPlayed = new Map<Sfx, number>()
 
 function play(name: Sfx, options?: { pitch?: number; pan?: number; gain?: number }) {
-  if (!enabled || !ctx || !master || !timer) return
+  if (!enabled || !ctx || !master || !live) return
   const now = ctx.currentTime
-  if (now - (lastPlayed.get(name) ?? -1) < 0.028) return
+  if (voices >= MAX_SFX || now - (lastPlayed.get(name) ?? -1) < 0.028) return
   lastPlayed.set(name, now)
-  for (let i = active.length - 1; i >= 0; i--) if (active[i]!.done) active.splice(i, 1)
-  if (active.length >= MAX_SFX) active.shift()!.fadeOut(now)
-  active.push(playSfx(ctx, master.sfx, name, now, options))
+  const source = master.effects.play(name, options)
+  if (!source) return
+  voices++
+  source.onended = () => { voices-- }
 }
 
 // ---------- Encendido ----------
-
-function tick() {
-  if (!ctx) return
-  const now = ctx.currentTime
-  scheduleDecks(now)
-  for (const [id, a] of ambiences) {
-    if (now > a.dies) {
-      a.run.free()
-      ambiences.delete(id)
-    } else if (a.dies === Infinity) a.run.tick(now, now + AHEAD)
-  }
-}
-
-function setTimer(on: boolean) {
-  if (on === !!timer) return
-  if (on) timer = window.setInterval(tick, TICK)
-  else {
-    clearInterval(timer)
-    timer = 0
-  }
-}
 
 /** Pone el audio en el estado que toca según el interruptor y la visibilidad de la pestaña. */
 async function sync() {
@@ -157,35 +103,35 @@ async function sync() {
       // El navegador no lo permitió: mejor apagado que un botón que miente.
       enabled = false
       moveClock(false)
-      setTimer(false)
+      live = false
       return
     }
-    setTimer(true)
+    live = true
     moveClock(true)
     applyAmbience()
     glide(master!.fade.gain, 1, ctx.currentTime, 0.25)
-    tick()
   } else {
     if (!enabled) moveClock(false)
     if (!ctx) return
     glide(master!.fade.gain, 0, ctx.currentTime, 0.12)
     await wait(170)
     if (mine !== order) return
-    setTimer(false)
-    if (!enabled) {
-      for (const a of ambiences.values()) a.run.free()
-      ambiences.clear()
-    }
+    live = false
     await ctx.suspend().catch(() => {})
   }
 }
 
 function createContext() {
   const context = new AudioContext({ latencyHint: 'interactive' })
-  master = createMaster(context)
+  const analyser = new AnalyserNode(context, { fftSize: 1024 })
+  analyser.connect(context.destination)
+  const fade = new GainNode(context, { gain: 0 })
+  fade.connect(analyser)
+  const bus = (gain: number) => { const g = new GainNode(context, { gain }); g.connect(fade); return g }
+  master = { music: new Music(context, bus(LEVEL.music)), effects: new Effects(context, bus(LEVEL.sfx)), decks: bus(LEVEL.decks), shelf: deckShelf(context), fade, analyser }
   context.onstatechange = () => {
     // Una llamada u otro programa puede cortar el audio: el beat sigue con el reloj de la página.
-    if (!enabled || document.hidden || !timer) return
+    if (!enabled || document.hidden || !live) return
     moveClock(context.state === 'running')
   }
   document.addEventListener('visibilitychange', () => { if (enabled) void sync() })
@@ -204,7 +150,7 @@ let smooth = 0
 let measured = 0
 
 function level() {
-  if (!enabled || !master || !timer) return (smooth = 0)
+  if (!enabled || !master || !live) return (smooth = 0)
   const now = performance.now()
   const dt = Math.min(0.1, (now - measured) / 1000)
   if (dt < 0.004) return smooth
@@ -245,16 +191,16 @@ export const sound: Sound = {
       dropRun()
     },
     setLane(deck, lane, gain) {
-      const value = clamp(gain, 0, 1)
+      const value = Math.min(1, Math.max(0, gain))
       if (Number.isNaN(value)) return
       lanes[deck][lane] = value
-      if (ctx) run?.setLane(deck, lane, value, ctx.currentTime)
+      run?.setLane(deck, lane, value)
     },
     setBpm(bpm) {
       const value = clampBpm(bpm)
       if (value === clock.bpm) return
       clock.setBpm(value, clockTime())
-      if (ctx) run?.tempo(value, ctx.currentTime)
+      run?.tempo()
     },
     beat: beatNow,
   },

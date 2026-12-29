@@ -11,7 +11,7 @@ export type Sfx =
 
 export type AmbienceId = 'inicio' | 'perfil' | 'solcito' | 'aula' | 'kchimbos' | 'dj' | 'plaza' | 'reverde' | 'ghostshell' | 'contacto'
 
-/** Los cuatro carriles de cada canción sintetizada. */
+/** Los cuatro carriles de cada canción de los platos. */
 export type Lane = 'drums' | 'bass' | 'melody' | 'voice'
 
 export interface Sound {
@@ -22,7 +22,7 @@ export interface Sound {
   play(name: Sfx, options?: { pitch?: number; pan?: number; gain?: number }): void
   /** Cruza suavemente al ambiente de un escritorio. */
   ambience(id: AmbienceId): void
-  /** Canciones sintetizadas para la escena del DJ: dos platos, cuatro carriles. */
+  /** Canciones para la escena del DJ: dos platos, cuatro carriles. */
   decks: {
     start(): void
     stop(): void

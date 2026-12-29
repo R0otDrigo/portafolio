@@ -57,7 +57,8 @@ It uses TypeScript, Three.js, GSAP, Lenis and Vite, with no UI framework.
 - The windows are HTML placed over the WebGL canvas with CSS 3D transforms, so you can select text and tab through links.
 - Vite writes all the content into the HTML at build time. Without JavaScript or WebGL, the site still works as a regular page.
 - Each project scene is a separate file that loads when you get close to its workspace, then renders into a texture inside its window.
-- The browser synthesizes the music and the sound effects with Web Audio. There are no audio files. Most of it is electro house at 126 BPM, and moving to another workspace changes the track without losing the beat.
+- Each workspace has its own track, a two-minute house loop at 120 BPM. The tracks are produced offline by the scripts in `musica/`: SuperCollider plays the drums, bass and pads, and Python adds recorded instruments, mixes and masters.
+- The site downloads a track when you reach its workspace. All of them follow the same clock, so the change lands on the beat.
 - If your system asks for reduced motion, the camera jumps straight to each workspace and the icons stay still.
 
 ## Security
@@ -77,10 +78,13 @@ If you find a vulnerability, write to the address in [`security.txt`](public/.we
 | `src/data/icons.ts` | Technology icons, split into parts so they can move |
 | `src/core/` | Desktop, window layout, wallpaper, menu and terminal |
 | `src/scenes/` | One scene per project |
-| `src/audio/` | Synthesizer, instruments and a song for each workspace |
+| `src/audio/` | Audio player, finished tracks and sound effects |
+| `musica/` | Scripts that compose, mix and check the music |
 
 To add a project, write its text in both content files, create its scene in `src/scenes/`, and register it in `src/scenes/registry.ts`. The build fails if the English version is missing something. Code comments are in Spanish.
 
 ## Credits
 
 The typefaces are Handjet, Onest and Martian Mono, installed from Fontsource. Most of the technology logos come from Simple Icons and belong to their owners.
+
+The recorded instruments come from [VCSL](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), both CC0, and from [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by jlearman, used under a Creative Commons Attribution license. The Rhodes samples were retuned and processed for these tracks.
